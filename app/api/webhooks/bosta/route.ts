@@ -167,6 +167,9 @@ export async function POST(request: Request) {
             status: orderStatus,
             updatedAt: new Date(),
           };
+          if (payload.deliveryPromiseDate) {
+            orderUpdateData.deliveryPromiseDate = payload.deliveryPromiseDate;
+          }
           if (orderStatus === "delivered") {
             orderUpdateData.payment = "confirmed";
           }
@@ -196,23 +199,32 @@ export async function POST(request: Request) {
       }
 
       // Update subscription status, shipmentID, and tracking number
+      const subUpdateData: Record<string, any> = {
+        status: orderStatus,
+        shipmentID: payload._id,
+      };
+      if (payload.deliveryPromiseDate) {
+        subUpdateData.deliveryPromiseDate = payload.deliveryPromiseDate;
+      }
+
       const updatedSubscription = await subscriptionsModel.findByIdAndUpdate(
         subscription._id,
-        {
-          status: orderStatus,
-          shipmentID: payload._id,
-        },
+        subUpdateData,
         { new: true }
       );
 
       // Also update sibling subscriptions from the same payment batch
       if (updatedSubscription?.paymentID) {
+        const siblingUpdateData: Record<string, any> = { status: orderStatus, shipmentID: payload._id };
+        if (payload.deliveryPromiseDate) {
+          siblingUpdateData.deliveryPromiseDate = payload.deliveryPromiseDate;
+        }
         const siblingResult = await subscriptionsModel.updateMany(
           {
             paymentID: updatedSubscription.paymentID,
             _id: { $ne: updatedSubscription._id },
           },
-          { status: orderStatus, shipmentID: payload._id }
+          siblingUpdateData
         );
         if (siblingResult.modifiedCount > 0) {
           console.log(
@@ -247,6 +259,9 @@ export async function POST(request: Request) {
       shipmentID: payload._id,
       updatedAt: new Date(),
     };
+    if (payload.deliveryPromiseDate) {
+      orderUpdateData.deliveryPromiseDate = payload.deliveryPromiseDate;
+    }
     if (orderStatus === "delivered") {
       orderUpdateData.payment = "confirmed";
     }

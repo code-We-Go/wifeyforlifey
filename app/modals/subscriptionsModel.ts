@@ -111,6 +111,8 @@ const SubscriptionSchema = new Schema(
     },
     edition: { type: String, enum: ["ar", "en"], required: false },
     editionName: { type: String, required: false },
+    isPreOrder: { type: Boolean, default: false },
+    deliveryPromiseDate: { type: String, required: false },
     paymentMethod: { type: String, required: false,enum:["instapay","cash","card"] },
 
     // process: {

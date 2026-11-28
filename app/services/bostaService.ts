@@ -221,6 +221,41 @@ class BostaService {
     }
   }
 
+  /**
+   * Fetch delivery details / status / deliveryPromiseDate from Bosta by tracking number or shipment ID.
+   */
+  async getDeliveryDetails(trackingNumber: string): Promise<any> {
+    if (!trackingNumber) return null;
+    try {
+      const send = (authorization: string) =>
+        fetch(`${this.baseUrl}/deliveries/search`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: authorization,
+          },
+          body: JSON.stringify({ trackingNumbers: [trackingNumber] }),
+        });
+
+      let response = await send(await this.authService.getAuthHeader());
+
+      if (response.status === 401) {
+        response = await send(await this.authService.handleUnauthorized());
+      }
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const data = await response.json();
+      const deliveries = data?.data?.deliveries || [];
+      return deliveries[0] || null;
+    } catch (error) {
+      console.error("Error fetching delivery details from Bosta:", error);
+      return null;
+    }
+  }
+
   // Helper method to create delivery payload from order data
   createDeliveryPayload(
     order: any,

@@ -306,6 +306,10 @@ export interface IOrder {
   status?: "order_created" | "picked_up" | "in_progress" | "out_for_delivery" | "delivered" | "cancelled" | "returned" | "exception" | "investigation" | "awaiting_action" | "on_hold" | "pending" | "confirmed" | "shipped";
   payment?: "pending" | "failed" | "confirmed";
   shipmentID?: string; // Bosta shipment ID
+  deliveryPromiseDate?: string; // Bosta estimated delivery date
+  isPreOrder?: boolean;
+  edition?: "ar" | "en";
+  editionName?: string;
   billingCountry?: string;
   billingFirstName?: string;
   billingState?: string;
@@ -451,9 +455,13 @@ export interface Ipackage {
 export interface ISubscription {
   _id?: string;
   paymentID: string;
-  packageID?: string;
+  packageID?: any;
   email?: string;
   process?: "upgrade" | "renew" | "new";
+  isPreOrder?: boolean;
+  edition?: "ar" | "en";
+  editionName?: string;
+  deliveryPromiseDate?: string; // Bosta estimated delivery date
   subscribed?: boolean;
   selectedDuration?: number;
   redeemedLoyaltyPoints?: number;

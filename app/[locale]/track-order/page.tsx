@@ -2,11 +2,13 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { useLocale } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2, ExternalLink } from "lucide-react";
+import { Loader2, ExternalLink, Sparkles, Package as PackageIcon } from "lucide-react";
 import Link from "next/link";
 import { IOrder, ISubscription } from "@/app/interfaces/interfaces";
+import { PACKAGE_IDS } from "@/app/modals/userModel";
 
 type TrackingItem = IOrder | ISubscription;
 
@@ -20,7 +22,64 @@ const isSubscription = (item: TrackingItem): item is ISubscription => {
   return (item as ISubscription).packageID !== undefined;
 };
 
+// Helper to determine if an order or planner is a pre-order
+const checkIfPreOrder = (item: TrackingItem | null): boolean => {
+  if (!item) return false;
+  // If explicitly flagged
+  if ((item as any).isPreOrder === true) return true;
+
+  // Process upgrade or renew is digital-only, not pre-order delivery
+  if ((item as any).process === "upgrade" || (item as any).process === "renew") {
+    return false;
+  }
+
+  // Edition check: Arabic edition is pre-order
+  if ((item as any).edition === "ar") return true;
+  const editionName = ((item as any).editionName || "").toLowerCase();
+  if (
+    editionName.includes("ar") ||
+    editionName.includes("عرب") ||
+    editionName.includes("pre-order") ||
+    editionName.includes("مسبق")
+  ) {
+    return true;
+  }
+
+  // Subscription package check:
+  if (isSubscription(item)) {
+    const rawPkg = item.packageID;
+    const pkgId =
+      typeof rawPkg === "object" && rawPkg !== null
+        ? (rawPkg as any)._id?.toString()
+        : rawPkg?.toString();
+
+    // Gehaz Bestie Planners (Full Experience and Mini)
+    if (pkgId === PACKAGE_IDS.FULL_EXPERIENCE || pkgId === PACKAGE_IDS.MINI) {
+      return true;
+    }
+  }
+
+  // Order cart check:
+  if (isOrder(item) && item.cart && item.cart.length > 0) {
+    return item.cart.some((cartItem: any) => {
+      if (cartItem.isPreOrder === true) return true;
+      if (cartItem.edition === "ar") return true;
+      const name = (cartItem.productName || "").toLowerCase();
+      return (
+        name.includes("pre-order") ||
+        name.includes("preorder") ||
+        name.includes("حجز مسبق") ||
+        name.includes("طلب مسبق")
+      );
+    });
+  }
+
+  return false;
+};
+
 function TrackOrderPage() {
+  const locale = useLocale();
+  const isAr = locale === "ar";
   const searchParams = useSearchParams();
   const orderIdFromUrl = searchParams.get("orderId");
   const subscriptionIdFromUrl = searchParams.get("subscriptionId");
@@ -172,10 +231,58 @@ function TrackOrderPage() {
   //   }
   // };
 
+  const getEstimatedDeliveryDate = (createdAt: Date | string, isPre: boolean) => {
+    const createdTime = new Date(createdAt).getTime();
+    // Pre-orders take ~10 business days (~15 calendar days), standard takes ~3-5 business days (~5 calendar days)
+    const daysToAdd = isPre ? 15 : 7;
+    return new Date(createdTime + daysToAdd * 24 * 60 * 60 * 1000).toLocaleDateString(
+      isAr ? "ar-EG" : "en-US",
+      {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      }
+    );
+  };
+
+  const formatBostaDate = (dateStr?: string): string | null => {
+    if (!dateStr) return null;
+    try {
+      // Check for DD-MM-YYYY format from Bosta
+      const parts = dateStr.trim().split("-");
+      if (parts.length === 3 && parts[0].length <= 2 && parts[2].length === 4) {
+        const [day, month, year] = parts;
+        const d = new Date(Number(year), Number(month) - 1, Number(day));
+        if (!isNaN(d.getTime())) {
+          return d.toLocaleDateString(isAr ? "ar-EG" : "en-US", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          });
+        }
+      }
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleDateString(isAr ? "ar-EG" : "en-US", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        });
+      }
+    } catch {
+      return dateStr;
+    }
+    return dateStr;
+  };
+
   return (
-    <div className="container mx-auto py-12 px-4">
+    <div className="container mx-auto py-12 px-4" dir={isAr ? "rtl" : "ltr"}>
       <h1 className="text-3xl font-bold text-lovely mb-8 text-center">
-        Track Your {trackingType === "order" ? "Order" : "Planner"}
+        {isAr
+          ? trackingType === "order"
+            ? "تتبعي طلبك"
+            : "تتبعي البلانر الخاص بك"
+          : `Track Your ${trackingType === "order" ? "Order" : "Planner"}`}
       </h1>
 
       <div className="max-w-2xl mx-auto bg-creamey rounded-lg shadow-md p-6 mb-8">
@@ -183,21 +290,21 @@ function TrackOrderPage() {
           <div className="flex rounded-md overflow-hidden">
             <button
               onClick={() => setTrackingType("order")}
-              className={`px-4 py-2 ${trackingType === "order"
+              className={`px-4 py-2 cursor-pointer font-medium ${trackingType === "order"
                 ? "bg-lovely text-creamey"
-                : "bg-gray-200 text-gray-700"
+                : "bg-gray-200 text-gray-700 hover:bg-gray-300"
                 }`}
             >
-              Track Order
+              {isAr ? "تتبع الطلب" : "Track Order"}
             </button>
             <button
               onClick={() => setTrackingType("subscription")}
-              className={`px-4 py-2 ${trackingType === "subscription"
+              className={`px-4 py-2 cursor-pointer font-medium ${trackingType === "subscription"
                 ? "bg-lovely text-creamey"
-                : "bg-gray-200 text-gray-700"
+                : "bg-gray-200 text-gray-700 hover:bg-gray-300"
                 }`}
             >
-              Track Planner
+              {isAr ? "تتبع البلانر" : "Track Planner"}
             </button>
           </div>
         </div>
@@ -207,7 +314,7 @@ function TrackOrderPage() {
             <div className="flex flex-col sm:flex-row gap-4">
               <Input
                 type="text"
-                placeholder="Enter your order ID"
+                placeholder={isAr ? "أدخلي رقم الطلب الخاص بك" : "Enter your order ID"}
                 value={trackingId}
                 onChange={(e) => setTrackingId(e.target.value)}
                 className="flex-grow bg-creamey border-pinkey"
@@ -218,7 +325,7 @@ function TrackOrderPage() {
               <div className="flex flex-col sm:flex-row gap-4">
                 <Input
                   type="text"
-                  placeholder="Enter your subscription ID"
+                  placeholder={isAr ? "أدخلي رقم الاشتراك الخاص بك" : "Enter your subscription ID"}
                   value={trackingId}
                   onChange={(e) => setTrackingId(e.target.value)}
                   className="flex-grow bg-creamey border-pinkey"
@@ -226,13 +333,13 @@ function TrackOrderPage() {
               </div>
               <div className="flex items-center">
                 <hr className="flex-grow border-lovely/90" />
-                <span className="px-4 text-lovely/90">OR</span>
+                <span className="px-4 text-lovely/90 font-medium">{isAr ? "أو" : "OR"}</span>
                 <hr className="flex-grow border-lovely/90" />
               </div>
               <div className="flex flex-col sm:flex-row gap-4">
                 <Input
                   type="email"
-                  placeholder="Enter your email address"
+                  placeholder={isAr ? "أدخلي بريدك الإلكتروني" : "Enter your email address"}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="flex-grow lowercase bg-creamey border-pinkey"
@@ -243,17 +350,17 @@ function TrackOrderPage() {
           <Button
             type="submit"
             disabled={loading}
-            className="bg-lovely text-creamey hover:bg-lovely/90 w-full"
+            className="bg-lovely text-creamey hover:bg-lovely/90 w-full cursor-pointer font-semibold"
           >
             {loading ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4  animate-spin" />
-                Searching...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin rtl:ml-2 rtl:mr-0" />
+                {isAr ? "جاري البحث..." : "Searching..."}
               </>
             ) : trackingType === "order" ? (
-              "Track Order"
+              isAr ? "تتبع الطلب" : "Track Order"
             ) : (
-              "Track Planner"
+              isAr ? "تتبع البلانر" : "Track Planner"
             )}
           </Button>
         </form>
@@ -264,36 +371,101 @@ function TrackOrderPage() {
           </div>
         )}
 
-        {trackingStatus && trackingType === "order" && (
+        {trackingStatus && trackingType === "order" && isOrder(trackingStatus) && (
           <div className="border bg-lovely text-creamey rounded-lg p-6">
-            <h2 className="text-xl font-semibold mb-4">
-              {isOrder(trackingStatus)
-                ? `Order #${trackingStatus.orderID || trackingStatus._id}`
-                : `Planner #${trackingStatus.shipmentID || trackingStatus._id}`}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 className="text-xl font-semibold">
+                {`${isAr ? "طلب" : "Order"} #${trackingStatus.orderID || trackingStatus._id}`}
+              </h2>
+              {checkIfPreOrder(trackingStatus) ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-pink-100 text-lovely border border-pink-300 shadow-2xs">
+                  <Sparkles className="w-3.5 h-3.5 text-lovely" />
+                  {isAr ? "طلب مسبق (Pre-order)" : "Pre-order"}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-creamey/20 text-creamey border border-creamey/30">
+                  <PackageIcon className="w-3.5 h-3.5 text-creamey" />
+                  {isAr ? "طلب عادي" : "Standard Order"}
+                </span>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
               <div className="flex gap-2">
-                <p className="text-creamey mb-1">Order Date:</p>
+                <p className="text-creamey mb-1">{isAr ? "تاريخ الطلب:" : "Order Date:"}</p>
                 <p className="font-medium">
                   {trackingStatus.createdAt
-                    ? new Date(trackingStatus.createdAt).toLocaleDateString()
+                    ? new Date(trackingStatus.createdAt).toLocaleDateString(
+                      isAr ? "ar-EG" : "en-US",
+                      { year: "numeric", month: "short", day: "numeric" }
+                    )
                     : "N/A"}
                 </p>
               </div>
-              <div className="flex gap-2">
-                <p className="text-creamey mb-1">Shipping Status:</p>
-                <p
-                  className={`font-medium 
 
-                  `}
-                >
-                  {(trackingStatus.status || "order_created").replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())}
+              <div className="flex gap-2">
+                <p className="text-creamey mb-1">{isAr ? "حالة الشحن:" : "Shipping Status:"}</p>
+                <p className="font-medium">
+                  {(trackingStatus.status || "order_created")
+                    .replace(/_/g, " ")
+                    .replace(/\b\w/g, (c: string) => c.toUpperCase())}
                 </p>
               </div>
+
+              <div>
+                <p className="text-creamey mb-1">{isAr ? "نوع الطلب:" : "Order Type:"}</p>
+                <p className="font-medium">
+                  {checkIfPreOrder(trackingStatus) ? (
+                    <span className="text-pink-200 font-semibold">
+                      {isAr ? "طلب مسبق (Pre-order)" : "Pre-order"}
+                    </span>
+                  ) : (
+                    <span>{isAr ? "طلب عادي (Standard)" : "Standard Order"}</span>
+                  )}
+                </p>
+              </div>
+
+              {/* Only ONE estimated delivery date shown */}
+              {trackingStatus.deliveryPromiseDate ? (
+                <div>
+                  <p className="text-creamey mb-1">
+                    {isAr ? "تاريخ التوصيل المؤكد (بوسطة):" : "Estimated Delivery (Bosta):"}
+                  </p>
+                  <p className="font-medium text-base">
+                    {formatBostaDate(trackingStatus.deliveryPromiseDate)}
+                  </p>
+                  <p className="text-xs text-creamey/80 mt-0.5">
+                    {isAr ? "محدد بواسطة شركة الشحن بوسطة" : "Confirmed delivery date by Bosta"}
+                  </p>
+                </div>
+              ) : trackingStatus.createdAt ? (
+                <div>
+                  <p className="text-creamey mb-1">
+                    {isAr
+                      ? (checkIfPreOrder(trackingStatus)
+                        ? "تاريخ التوصيل المتوقع (طلب مسبق):"
+                        : "تاريخ التوصيل المتوقع:")
+                      : (checkIfPreOrder(trackingStatus)
+                        ? "Estimated Delivery (Pre-order):"
+                        : "Estimated Delivery:")}
+                  </p>
+                  <p className="font-medium text-base">
+                    {getEstimatedDeliveryDate(
+                      trackingStatus.createdAt,
+                      checkIfPreOrder(trackingStatus)
+                    )}
+                  </p>
+                  <p className="text-xs text-creamey/80 mt-0.5">
+                    {checkIfPreOrder(trackingStatus)
+                      ? (isAr ? "يستغرق حتى 10 أيام عمل" : "Takes up to 10 business days")
+                      : (isAr ? "توصيل قياسي (3-5 أيام عمل)" : "Standard shipping (3-5 business days)")}
+                  </p>
+                </div>
+              ) : null}
+
               {trackingStatus.shipmentID && (
                 <div>
-                  <p className="text-creamey mb-1">Tracking Number:</p>
+                  <p className="text-creamey mb-1">{isAr ? "رقم التتبع:" : "Tracking Number:"}</p>
                   <p className="font-medium">{trackingStatus.shipmentID}</p>
                   <a
                     href={`https://bosta.co/en-eg/tracking-shipments?shipment-number=${trackingStatus.shipmentID}`}
@@ -301,33 +473,14 @@ function TrackOrderPage() {
                     rel="noopener noreferrer"
                     className="text-xs underline hover:opacity-80 inline-flex items-center gap-1 mt-1 text-creamey font-medium"
                   >
-                    Check status on Bosta
+                    {isAr ? "متابعة الحالة على بوسطة" : "Check status on Bosta"}
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
               )}
-              {trackingStatus.createdAt && (
-                <div>
-                  <p className="text-creamey mb-1">Estimated Delivery:</p>
-                  <p className="font-medium">
-                    {new Date(
-                      new Date(trackingStatus.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000
-                    ).toLocaleDateString()}
-                  </p>
-                </div>
-              )}
-              {trackingStatus.createdAt && (
-                <div>
-                  <p className="text-creamey mb-1">Estimated Delivery For Pre-orders:</p>
-                  <p className="font-medium">
-                    {new Date(
-                      new Date(trackingStatus.createdAt).getTime() + 15 * 24 * 60 * 60 * 1000
-                    ).toLocaleDateString()}
-                  </p>
-                </div>
-              )}
+
               <div className="flex gap-2">
-                <p className="text-creamey mb-1">Total Amount:</p>
+                <p className="text-creamey mb-1">{isAr ? "المبلغ الإجمالي:" : "Total Amount:"}</p>
                 <p className="font-medium">
                   EGP {trackingStatus.total?.toFixed(2) || "0.00"}
                 </p>
@@ -335,126 +488,189 @@ function TrackOrderPage() {
             </div>
 
             <div className="mb-6">
-              <h3 className="font-semibold mb-2">Shipping Address:</h3>
+              <h3 className="font-semibold mb-2">{isAr ? "عنوان الشحن:" : "Shipping Address:"}</h3>
               <p>{trackingStatus.address || "N/A"}</p>
               <p>
                 {trackingStatus.city || "N/A"},{" "}
                 {trackingStatus.country || "N/A"}
               </p>
               {trackingStatus.postalZip && (
-                <p>Postal Code: {trackingStatus.postalZip}</p>
+                <p>{isAr ? "الرمز البريدي: " : "Postal Code: "}{trackingStatus.postalZip}</p>
               )}
             </div>
 
             <div>
               <h3 className="font-semibold mb-2">
-                {trackingType === "order" ? "Order Items:" : "Planner Details:"}
+                {isAr ? "عناصر الطلب:" : "Order Items:"}
               </h3>
-              <ul className="divide-y">
-                {trackingStatus &&
-                  isOrder(trackingStatus) &&
-                  trackingStatus.cart &&
-                  trackingStatus.cart.length > 0 ? (
-                  trackingStatus.cart.map((item, index) => (
-                    <li key={index} className="py-2">
-                      {item.productName} x {item.quantity} - EGP{" "}
-                      {item.price.toFixed(2)}
-                    </li>
-                  ))
-                ) : trackingStatus && isSubscription(trackingStatus) ? (
-                  <li className="py-2">
-                    <div className="flex flex-col gap-1">
-                      <p>Wifey Planner</p>
-                      {trackingStatus.packageID && (
-                        <p className="text-sm">
-                          Package ID: {trackingStatus.packageID}
+              <ul className="divide-y divide-creamey/20">
+                {trackingStatus.cart && trackingStatus.cart.length > 0 ? (
+                  trackingStatus.cart.map((item, index) => {
+                    const isItemPreOrder =
+                      (item as any).isPreOrder ||
+                      (item as any).edition === "ar" ||
+                      /pre-?order|حجز مسبق|طلب مسبق/i.test(item.productName || "");
+                    return (
+                      <li key={index} className="py-2.5 flex justify-between items-center">
+                        <div className="flex flex-col">
+                          <p className="font-medium flex items-center gap-2">
+                            <span>{item.productName} x {item.quantity}</span>
+                            {isItemPreOrder && (
+                              <span className="text-[10px] bg-pink-100 text-lovely font-bold px-2 py-0.5 rounded-full border border-pink-300">
+                                {isAr ? "طلب مسبق" : "Pre-order"}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        <p className="font-semibold">
+                          EGP {item.price ? (item.price * item.quantity).toFixed(2) : "0.00"}
                         </p>
-                      )}
-                      {trackingStatus.subscribed && (
-                        <p className="text-sm">
-                          Subscription Active:{" "}
-                          {trackingStatus.subscribed ? "Yes" : "No"}
-                        </p>
-                      )}
-                    </div>
-                  </li>
+                      </li>
+                    );
+                  })
                 ) : (
-                  <li className="py-2">No items found</li>
+                  <li className="py-2">{isAr ? "لا توجد عناصر" : "No items found"}</li>
                 )}
               </ul>
             </div>
 
-            <div className="mt-6 pt-4 border-t">
+            <div className="mt-6 pt-4 border-t border-creamey/20">
               <p className="text-sm text-creamey">
-                Need help with your order?{" "}
-                <Link href="/contact" className=" hover:underline">
-                  Contact us
+                {isAr ? "هل تحتاج مساعدة بخصوص طلبك؟ " : "Need help with your order? "}
+                <Link href="/contact" className="hover:underline font-semibold">
+                  {isAr ? "تواصلي معنا" : "Contact us"}
                 </Link>
               </p>
             </div>
           </div>
         )}
 
-        {trackingStatus && trackingType === "subscription" && (
+        {trackingStatus && trackingType === "subscription" && isSubscription(trackingStatus) && (
           <div className="border bg-lovely text-creamey rounded-lg p-6">
-            <h2 className="text-xl font-semibold mb-4">
-              Planner #
-              {isSubscription(trackingStatus)
-                ? trackingStatus.shipmentID || trackingStatus._id
-                : trackingStatus._id}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 className="text-xl font-semibold">
+                {`${isAr ? "بلانر" : "Planner"} #${trackingStatus.shipmentID || trackingStatus._id}`}
+              </h2>
+
+              {(trackingStatus as any).process === "upgrade" || (trackingStatus as any).process === "renew" ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-pink-100 text-lovely border border-pink-300">
+                  <Sparkles className="w-3.5 h-3.5 text-lovely" />
+                  {(trackingStatus as any).process === "upgrade"
+                    ? (isAr ? "ترقية الباقة (تفعيل فوري)" : "Package Upgrade (Instant)")
+                    : (isAr ? "تجديد الباقة (تفعيل فوري)" : "Package Renewal (Instant)")}
+                </span>
+              ) : checkIfPreOrder(trackingStatus) ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-pink-100 text-lovely border border-pink-300 shadow-2xs">
+                  <Sparkles className="w-3.5 h-3.5 text-lovely" />
+                  {isAr ? "طلب مسبق (Pre-order)" : "Pre-order"}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-creamey/20 text-creamey border border-creamey/30">
+                  <PackageIcon className="w-3.5 h-3.5 text-creamey" />
+                  {isAr ? "طلب عادي" : "Standard Order"}
+                </span>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
               <div>
-                <p className="text-creamey mb-1">Subscription Date:</p>
+                <p className="text-creamey mb-1">{isAr ? "تاريخ الاشتراك:" : "Subscription Date:"}</p>
                 <p className="font-medium">
                   {trackingStatus.createdAt
-                    ? new Date(trackingStatus.createdAt).toLocaleDateString()
+                    ? new Date(trackingStatus.createdAt).toLocaleDateString(
+                      isAr ? "ar-EG" : "en-US",
+                      { year: "numeric", month: "short", day: "numeric" }
+                    )
                     : "N/A"}
                 </p>
               </div>
 
               <div>
-                <p className="text-creamey mb-1">Shipping Status:</p>
-                <p className={`font-medium `}>
-                  {(trackingStatus.status || "order_created").replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())}
+                <p className="text-creamey mb-1">{isAr ? "حالة الشحن:" : "Shipping Status:"}</p>
+                <p className="font-medium">
+                  {(trackingStatus.status || "order_created")
+                    .replace(/_/g, " ")
+                    .replace(/\b\w/g, (c: string) => c.toUpperCase())}
                 </p>
               </div>
-              {trackingStatus.createdAt && (
+
+              <div>
+                <p className="text-creamey mb-1">{isAr ? "نوع الطلب:" : "Order Type:"}</p>
+                <p className="font-medium">
+                  {(trackingStatus as any).process === "upgrade" || (trackingStatus as any).process === "renew" ? (
+                    <span>{isAr ? "تفعيل رقمي (بدون شحن)" : "Digital Activation (No Shipping)"}</span>
+                  ) : checkIfPreOrder(trackingStatus) ? (
+                    <span className="text-pink-200 font-semibold">
+                      {isAr ? "طلب مسبق (Pre-order)" : "Pre-order"}
+                    </span>
+                  ) : (
+                    <span>{isAr ? "طلب عادي (Standard)" : "Standard Order"}</span>
+                  )}
+                </p>
+              </div>
+
+              {/* Only ONE estimated delivery date shown */}
+              {(trackingStatus as any).process === "upgrade" || (trackingStatus as any).process === "renew" ? (
                 <div>
-                  <p className="text-creamey mb-1">Estimated Delivery:</p>
+                  <p className="text-creamey mb-1">{isAr ? "التفعيل:" : "Activation:"}</p>
                   <p className="font-medium">
-                    {new Date(
-                      new Date(trackingStatus.createdAt).getTime() + 5 * 24 * 60 * 60 * 1000
-                    ).toLocaleDateString()}
+                    {isAr ? "تفعيل فوري للمميزات الرقمية" : "Instant access to online features"}
                   </p>
                 </div>
-              )}
-              {trackingStatus.createdAt && (
+              ) : trackingStatus.deliveryPromiseDate ? (
                 <div>
-                  <p className="text-creamey mb-1">Estimated Delivery For Pre-orders :</p>
-                  <p className="font-medium">
-                    {new Date(
-                      new Date(trackingStatus.createdAt).getTime() + 15 * 24 * 60 * 60 * 1000
-                    ).toLocaleDateString()}
+                  <p className="text-creamey mb-1">
+                    {isAr ? "تاريخ التوصيل المؤكد (بوسطة):" : "Estimated Delivery (Bosta):"}
+                  </p>
+                  <p className="font-medium text-base">
+                    {formatBostaDate(trackingStatus.deliveryPromiseDate)}
+                  </p>
+                  <p className="text-xs text-creamey/80 mt-0.5">
+                    {isAr ? "محدد بواسطة شركة الشحن بوسطة" : "Confirmed delivery date by Bosta"}
                   </p>
                 </div>
-              )}
+              ) : trackingStatus.createdAt ? (
+                <div>
+                  <p className="text-creamey mb-1">
+                    {isAr
+                      ? (checkIfPreOrder(trackingStatus)
+                        ? "تاريخ التوصيل المتوقع (طلب مسبق):"
+                        : "تاريخ التوصيل المتوقع:")
+                      : (checkIfPreOrder(trackingStatus)
+                        ? "Estimated Delivery (Pre-order):"
+                        : "Estimated Delivery:")}
+                  </p>
+                  <p className="font-medium text-base">
+                    {getEstimatedDeliveryDate(
+                      trackingStatus.createdAt,
+                      checkIfPreOrder(trackingStatus)
+                    )}
+                  </p>
+                  <p className="text-xs text-creamey/80 mt-0.5">
+                    {checkIfPreOrder(trackingStatus)
+                      ? (isAr ? "يستغرق حتى 10 أيام عمل" : "Takes up to 10 business days")
+                      : (isAr ? "توصيل قياسي (3-5 أيام عمل)" : "Standard shipping (3-5 business days)")}
+                  </p>
+                </div>
+              ) : null}
+
               {trackingStatus.email && (
                 <div>
-                  <p className="text-creamey mb-1">Email:</p>
+                  <p className="text-creamey mb-1">{isAr ? "البريد الإلكتروني:" : "Email:"}</p>
                   <p className="font-medium">{trackingStatus.email}</p>
                 </div>
               )}
+
               <div className="flex gap-2">
-                <p className="text-creamey mb-1">Total Amount:</p>
+                <p className="text-creamey mb-1">{isAr ? "المبلغ الإجمالي:" : "Total Amount:"}</p>
                 <p className="font-medium">
                   EGP {trackingStatus.total?.toFixed(2) || "0.00"}
                 </p>
               </div>
+
               {trackingStatus.shipmentID && (
                 <div>
-                  <p className="text-creamey mb-1">Tracking Number:</p>
+                  <p className="text-creamey mb-1">{isAr ? "رقم التتبع:" : "Tracking Number:"}</p>
                   <p className="font-medium">{trackingStatus.shipmentID}</p>
                   <a
                     href={`https://bosta.co/en-eg/tracking-shipments?shipment-number=${trackingStatus.shipmentID}`}
@@ -462,39 +678,74 @@ function TrackOrderPage() {
                     rel="noopener noreferrer"
                     className="text-xs underline hover:opacity-80 inline-flex items-center gap-1 mt-1 text-creamey font-medium"
                   >
-                    Check status on Bosta
+                    {isAr ? "متابعة الحالة على بوسطة" : "Check status on Bosta"}
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
               )}
+            </div>
 
-              {/* {trackingStatus.packageID && (
-                <div>
-                  <p className="text-creamey mb-1">Package ID:</p>
-                  <p className="font-medium">{trackingStatus.packageID}</p>
+            {/* Planner Details */}
+            <div className="mb-6">
+              <h3 className="font-semibold mb-2">
+                {isAr ? "تفاصيل البلانر:" : "Planner Details:"}
+              </h3>
+              <div className="bg-creamey/10 rounded-lg p-3.5 space-y-2 border border-creamey/20">
+                <div className="flex items-center justify-between">
+                  <p className="font-semibold text-base">
+                    {trackingStatus.packageID && typeof trackingStatus.packageID === "object" && (trackingStatus.packageID as any).name
+                      ? (trackingStatus.packageID as any).name
+                      : "Wifey Planner"}
+                  </p>
+                  {checkIfPreOrder(trackingStatus) && (
+                    <span className="text-[10px] bg-pink-100 text-lovely font-bold px-2.5 py-0.5 rounded-full border border-pink-300">
+                      {isAr ? "طلب مسبق" : "Pre-order"}
+                    </span>
+                  )}
                 </div>
-              )} */}
+                {((trackingStatus as any).editionName || (trackingStatus as any).edition) && (
+                  <p className="text-sm">
+                    {isAr ? "النسخة: " : "Edition: "}
+                    <span className="font-semibold">
+                      {(trackingStatus as any).editionName ||
+                        ((trackingStatus as any).edition === "ar"
+                          ? (isAr ? "النسخة العربية" : "Arabic Edition")
+                          : (isAr ? "النسخة الإنجليزية" : "English Edition"))}
+                    </span>
+                  </p>
+                )}
+                {trackingStatus.subscribed !== undefined && (
+                  <p className="text-sm">
+                    {isAr ? "حالة الاشتراك: " : "Subscription Active: "}
+                    <span className="font-semibold">
+                      {trackingStatus.subscribed
+                        ? (isAr ? "مفعّل" : "Yes")
+                        : (isAr ? "غير مفعّل" : "No")}
+                    </span>
+                  </p>
+                )}
+              </div>
             </div>
 
             {trackingStatus.address && (
               <div className="mb-6">
-                <h3 className="font-semibold mb-2">Shipping Address:</h3>
+                <h3 className="font-semibold mb-2">{isAr ? "عنوان الشحن:" : "Shipping Address:"}</h3>
                 <p>{trackingStatus.address || "N/A"}</p>
                 <p>
                   {trackingStatus.city || "N/A"},{" "}
                   {trackingStatus.country || "N/A"}
                 </p>
                 {trackingStatus.postalZip && (
-                  <p>Postal Code: {trackingStatus.postalZip}</p>
+                  <p>{isAr ? "الرمز البريدي: " : "Postal Code: "}{trackingStatus.postalZip}</p>
                 )}
               </div>
             )}
 
-            <div className="mt-6 pt-4 border-t">
+            <div className="mt-6 pt-4 border-t border-creamey/20">
               <p className="text-sm text-creamey">
-                Need help with your planner?{" "}
-                <Link href="/contact" className=" hover:underline">
-                  Contact us
+                {isAr ? "هل تحتاج مساعدة بخصوص البلانر؟ " : "Need help with your planner? "}
+                <Link href="/contact" className="hover:underline font-semibold">
+                  {isAr ? "تواصلي معنا" : "Contact us"}
                 </Link>
               </p>
             </div>
