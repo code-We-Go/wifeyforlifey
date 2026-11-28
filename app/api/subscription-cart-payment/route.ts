@@ -32,9 +32,17 @@ export async function POST(request: Request) {
       for (const sub of data.subscriptions) {
         const pkg = pkgMap.get(sub.packageId);
         if (pkg) {
+          // Enforce Outlet is strictly for English edition when enabled on package
+          const verifiedIsOutlet =
+            Boolean(sub.isOutlet) &&
+            pkg.enableOutlet === true &&
+            sub.edition !== "ar";
+          sub.isOutlet = verifiedIsOutlet;
+
           const pricing = resolvePackagePrice(pkg, {
             duration: sub.duration,
             edition: sub.edition,
+            isOutlet: verifiedIsOutlet,
           });
           sub.price = pricing.price;
           sub.discountedFrom = pricing.discountedFrom;
@@ -153,6 +161,7 @@ export async function POST(request: Request) {
         cart: bundledCart,
         edition: sub.edition,
         editionName: sub.editionName,
+        isOutlet: Boolean(sub.isOutlet),
 
         // Apply coupon and loyalty fields to the first subscription only
         redeemedLoyaltyPoints: idx === 0 ? (data.loyalty?.redeemedPoints || 0) : 0,

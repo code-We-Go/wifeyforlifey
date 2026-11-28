@@ -109,6 +109,7 @@ const SubscriptionPaymentSchema = new Schema(
     createdAt: { type: Date, default: Date.now },
     edition: { type: String, enum: ["ar", "en"], required: false },
     editionName: { type: String, required: false },
+    isOutlet: { type: Boolean, default: false },
     paymentMethod: { type: String, required: false,enum:["instapay","cash","card"] },
   },
   { timestamps: true }

@@ -253,6 +253,7 @@ export interface SubscriptionCartItem {
   quantity: number;
   edition?: "ar" | "en";
   editionName?: string;
+  isOutlet?: boolean;
 }
 
 
@@ -308,6 +309,7 @@ export interface IOrder {
   shipmentID?: string; // Bosta shipment ID
   deliveryPromiseDate?: string; // Bosta estimated delivery date
   isPreOrder?: boolean;
+  isOutlet?: boolean;
   edition?: "ar" | "en";
   editionName?: string;
   billingCountry?: string;
@@ -401,6 +403,9 @@ export interface Ipackage {
   arabicImgUrl?: string;
   arabicImages?: string[];
   enableArabicEdition?: boolean;
+  enableOutlet?: boolean;
+  outletDiscountPercent?: number;
+  outletImages?: string[];
   mobMainImage?: string;
   mobImages?: string[];
   price: number;
@@ -459,6 +464,7 @@ export interface ISubscription {
   email?: string;
   process?: "upgrade" | "renew" | "new";
   isPreOrder?: boolean;
+  isOutlet?: boolean;
   edition?: "ar" | "en";
   editionName?: string;
   deliveryPromiseDate?: string; // Bosta estimated delivery date

@@ -33,6 +33,7 @@ interface SubscriptionConfig {
   imageUrl: string;
   edition?: "ar" | "en";
   editionName?: string;
+  isOutlet?: boolean;
   email: string;
   firstName: string;
   lastName: string;
@@ -122,8 +123,8 @@ const UnifiedCheckoutPage = () => {
               item.attributes?.price && item.attributes.price > 0
                 ? item.attributes.price
                 : item.variant?.price && item.variant.price > 0
-                ? item.variant.price
-                : item.price,
+                  ? item.variant.price
+                  : item.price,
           })),
           subscriptionItems,
         });
@@ -231,6 +232,7 @@ const UnifiedCheckoutPage = () => {
               imageUrl: item.imageUrl,
               edition: item.edition,
               editionName: item.editionName,
+              isOutlet: item.isOutlet,
             });
           } else {
             newConfigs.push({
@@ -243,6 +245,7 @@ const UnifiedCheckoutPage = () => {
               imageUrl: item.imageUrl,
               edition: item.edition,
               editionName: item.editionName,
+              isOutlet: item.isOutlet,
               email: "",
               firstName: "",
               lastName: "",
@@ -548,6 +551,7 @@ const UnifiedCheckoutPage = () => {
         specialMessage: c.specialMessage,
         edition: c.edition,
         editionName: c.editionName,
+        isOutlet: Boolean(c.isOutlet),
       })),
       cart: cartProducts,
       paymentMethod: payment,
@@ -917,6 +921,11 @@ const UnifiedCheckoutPage = () => {
                       {config.edition && (
                         <span className="text-xs bg-pinkey text-lovely border border-lovely/20 font-bold px-2 py-0.5 rounded-full">
                           {config.edition === "ar" ? "النسخة العربية" : "English Edition"}
+                        </span>
+                      )}
+                      {config.isOutlet && (
+                        <span className="text-xs bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold px-2 py-0.5 rounded-full">
+                          {isAr ? "أوتلت ⚡" : "Outlet ⚡"}
                         </span>
                       )}
                       <span className="text-xs bg-lovely text-creamey px-2 py-0.5 rounded-full capitalize">
@@ -1306,10 +1315,19 @@ const UnifiedCheckoutPage = () => {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-bold truncate">{getLocalizedPackageName(sub, isAr ? "ar" : "en")}</p>
-                      {sub.edition && (
-                        <span className="inline-block text-[11px] font-bold bg-white/70 text-lovely border border-lovely/20 px-2 py-0.5 rounded-full my-0.5 w-fit">
-                          {sub.edition === "ar" ? "النسخة العربية" : "English Edition"}
-                        </span>
+                      {(sub.edition || sub.isOutlet) && (
+                        <div className="flex flex-wrap gap-1 my-0.5">
+                          {sub.edition && (
+                            <span className="inline-block text-[11px] font-bold bg-white/70 text-lovely border border-lovely/20 px-2 py-0.5 rounded-full w-fit">
+                              {sub.edition === "ar" ? "النسخة العربية" : "English Edition"}
+                            </span>
+                          )}
+                          {sub.isOutlet && (
+                            <span className="inline-block text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full w-fit">
+                              {isAr ? "أوتلت ⚡" : "Outlet ⚡"}
+                            </span>
+                          )}
+                        </div>
                       )}
                       <div className="flex flex-col gap-0.5">
                         {sub.duration > 0 && (
@@ -1342,10 +1360,10 @@ const UnifiedCheckoutPage = () => {
                         Number(sub.discountedFrom) > 0 &&
                         Number(sub.discountedFrom) > Number(sub.price)
                       ) && (
-                        <span className="text-xs text-lovely/60 line-through block">
-                          {Number(sub.discountedFrom) * sub.quantity} {isAr ? "ج.م" : "LE"}
-                        </span>
-                      )}
+                          <span className="text-xs text-lovely/60 line-through block">
+                            {Number(sub.discountedFrom) * sub.quantity} {isAr ? "ج.م" : "LE"}
+                          </span>
+                        )}
                       <p className="font-semibold">{sub.price * sub.quantity} {isAr ? "ج.م" : "LE"}</p>
                     </div>
                   </div>

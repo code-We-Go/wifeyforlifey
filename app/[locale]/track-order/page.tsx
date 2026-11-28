@@ -25,6 +25,8 @@ const isSubscription = (item: TrackingItem): item is ISubscription => {
 // Helper to determine if an order or planner is a pre-order
 const checkIfPreOrder = (item: TrackingItem | null): boolean => {
   if (!item) return false;
+  // Outlet copies are in-stock & ready to ship (not pre-orders)
+  if ((item as any).isOutlet === true) return false;
   // If explicitly flagged
   if ((item as any).isPreOrder === true) return true;
 

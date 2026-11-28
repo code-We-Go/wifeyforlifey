@@ -470,6 +470,8 @@ async function handleSubscription(
       instapayReciept: paymentOp.instapayReciept,
       edition: paymentOp.edition,
       editionName: paymentOp.editionName,
+      isOutlet: Boolean(paymentOp.isOutlet),
+      isPreOrder: paymentOp.isOutlet ? false : undefined,
       // Bosta fields
       bostaCity: paymentOp.bostaCity,
       bostaCityName: paymentOp.bostaCityName,
@@ -641,6 +643,10 @@ async function handleSubscription(
                   ? "النسخة العربية (Arabic Edition)"
                   : "English Edition")
                 }</span></li>`
+                : ""
+              }
+              ${updatedSub.isOutlet
+                ? `<li><strong>Condition / الحالة:</strong> <span style="color:#047857;font-weight:bold;">OUTLET COPY (Ready to ship)</span></li>`
                 : ""
               }
               <li><strong>Contact First Name:</strong> ${updatedSub.billingFirstName || "N/A"

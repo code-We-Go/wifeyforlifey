@@ -182,11 +182,18 @@ export default function SideCart() {
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
-                        {item.edition && (
-                          <div className="mb-1">
-                            <span className="inline-block text-[11px] font-bold bg-pinkey/80 text-lovely border border-lovely/20 px-2 py-0.5 rounded-full">
-                              {item.edition === "ar" ? "النسخة العربية" : "English Edition"}
-                            </span>
+                        {(item.edition || item.isOutlet) && (
+                          <div className="mb-1 flex flex-wrap gap-1">
+                            {item.edition && (
+                              <span className="inline-block text-[11px] font-bold bg-pinkey/80 text-lovely border border-lovely/20 px-2 py-0.5 rounded-full">
+                                {item.edition === "ar" ? "النسخة العربية" : "English Edition"}
+                              </span>
+                            )}
+                            {item.isOutlet && (
+                              <span className="inline-block text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full">
+                                {locale === "ar" ? "أوتلت ⚡" : "Outlet ⚡"}
+                              </span>
+                            )}
                           </div>
                         )}
                         {item.duration > 0 && (

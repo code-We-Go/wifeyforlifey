@@ -12,6 +12,35 @@ export interface ResolvePriceOptions {
   variant?: PackageVariant | any;
   edition?: string;
   isArabic?: boolean;
+  isOutlet?: boolean;
+}
+
+/**
+ * Applies the outlet percentage discount (English edition only) to a resolved pricing result.
+ */
+function applyOutletDiscount(
+  result: PricingResult,
+  pkg: Ipackage | any,
+  opts?: ResolvePriceOptions
+): PricingResult {
+  const isAr = opts?.edition === "ar" || opts?.isArabic === true;
+  if (!opts?.isOutlet || isAr) {
+    return result;
+  }
+
+  const rawPercent =
+    typeof pkg?.outletDiscountPercent === "number" && pkg.outletDiscountPercent > 0 && pkg.outletDiscountPercent <= 100
+      ? pkg.outletDiscountPercent
+      : 30;
+
+  const originalPrice = result.price;
+  const outletPrice = Math.max(0, Math.round(originalPrice * (1 - rawPercent / 100)));
+
+  return {
+    price: outletPrice,
+    discountedFrom: originalPrice > outletPrice ? originalPrice : result.discountedFrom,
+    saving: `Save ${rawPercent}% (Outlet)`,
+  };
 }
 
 /**
@@ -60,14 +89,18 @@ export function resolvePackagePrice(
       }
     }
 
-    return {
-      price: variantPrice,
-      discountedFrom:
-        variantDiscountedFrom && variantDiscountedFrom > variantPrice
-          ? variantDiscountedFrom
-          : undefined,
-      saving: variantSaving,
-    };
+    return applyOutletDiscount(
+      {
+        price: variantPrice,
+        discountedFrom:
+          variantDiscountedFrom && variantDiscountedFrom > variantPrice
+            ? variantDiscountedFrom
+            : undefined,
+        saving: variantSaving,
+      },
+      pkg,
+      opts
+    );
   }
 
   // 2. Base package pricing
@@ -90,12 +123,16 @@ export function resolvePackagePrice(
     }
   }
 
-  return {
-    price: basePrice,
-    discountedFrom:
-      baseDiscountedFrom && baseDiscountedFrom > basePrice
-        ? baseDiscountedFrom
-        : undefined,
-    saving: baseSaving,
-  };
+  return applyOutletDiscount(
+    {
+      price: basePrice,
+      discountedFrom:
+        baseDiscountedFrom && baseDiscountedFrom > basePrice
+          ? baseDiscountedFrom
+          : undefined,
+      saving: baseSaving,
+    },
+    pkg,
+    opts
+  );
 }

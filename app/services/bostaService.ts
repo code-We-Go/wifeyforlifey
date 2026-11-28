@@ -286,8 +286,14 @@ class BostaService {
       ? "English Edition"
       : "";
 
-    const parcelDescription = editionText ? `Planner (${editionText})` : "Bestie Planner";
-    const parcelNotes = editionText ? `Edition: ${editionText}` : "";
+    const outletTag = order.isOutlet ? "OUTLET COPY" : "";
+    const detailParts = [editionText, outletTag].filter(Boolean);
+    const parcelDescription = detailParts.length > 0 ? `Planner (${detailParts.join(" - ")})` : "Bestie Planner";
+    const noteParts = [
+      editionText ? `Edition: ${editionText}` : "",
+      order.isOutlet ? "Condition: OUTLET COPY (Discounted)" : "",
+    ].filter(Boolean);
+    const parcelNotes = noteParts.join(" | ");
 
       const refId = order._id
         ? String(order._id)

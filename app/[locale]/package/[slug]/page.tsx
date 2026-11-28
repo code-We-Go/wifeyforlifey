@@ -226,6 +226,9 @@ export default function PackageeDetailPage() {
   const [selectedEdition, setSelectedEdition] = useState<"ar" | "en">(
     isWeddingSlug ? "en" : locale === "ar" ? "ar" : "en"
   );
+  const [selectedCondition, setSelectedCondition] = useState<"new" | "outlet">("new");
+  const [isOutletModalOpen, setIsOutletModalOpen] = useState(false);
+  const [outletModalImageIndex, setOutletModalImageIndex] = useState(0);
 
   // Sync default edition when locale or package changes (WeddingBestiePlanner is English-only)
   useEffect(() => {
@@ -242,6 +245,14 @@ export default function PackageeDetailPage() {
       setSelectedEdition(locale === "ar" ? "ar" : "en");
     }
   }, [locale, isWeddingSlug, packageData]);
+
+  // Outlet is strictly for English edition; reset condition when switching to Arabic
+  useEffect(() => {
+    if (selectedEdition === "ar" && selectedCondition === "outlet") {
+      setSelectedCondition("new");
+      setCurrentImageIndex(0);
+    }
+  }, [selectedEdition, selectedCondition]);
 
   // Touch swipe refs for mobile gesture navigation
   const touchStartXRef = useRef<number | null>(null);
@@ -519,7 +530,12 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
   }, [params?.slug]);
 
   // Show modal when package data or selected edition is loaded/changed for pre-order packages
+  // Skip pre-order modal when Outlet is selected (Outlet copies are ready to ship!)
   useEffect(() => {
+    if (selectedCondition === "outlet") {
+      setShowModal(false);
+      return;
+    }
     if (packageData && packageData._id) {
       const modalContent = getModalContent(packageData._id, selectedEdition);
       if (modalContent) {
@@ -528,7 +544,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
         setShowModal(false);
       }
     }
-  }, [packageData, selectedEdition]);
+  }, [packageData, selectedEdition, selectedCondition]);
 
   // Handle keyboard navigation & body scroll lock for lightbox
   useEffect(() => {
@@ -578,9 +594,11 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
       : isWeddingPackage
         ? "English Edition"
         : undefined;
-    const activeImg = (hasEditionSelection && selectedEdition === "ar" && arabicImages.length > 0)
-      ? arabicImages[0]
-      : (packageData.imgUrl || "");
+    const activeImg = isOutletSelected && outletImages.length > 0
+      ? outletImages[0]
+      : (hasEditionSelection && selectedEdition === "ar" && arabicImages.length > 0)
+        ? arabicImages[0]
+        : (packageData.imgUrl || "");
 
     const effectiveEdition = hasEditionSelection
       ? selectedEdition
@@ -592,6 +610,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
         ? selectedVariantIndex
         : undefined,
       edition: effectiveEdition,
+      isOutlet: isOutletSelected,
     });
 
     const price = pricing.price;
@@ -620,6 +639,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
       quantity,
       edition: activeEdition,
       editionName: activeEditionName,
+      isOutlet: isOutletSelected,
     });
 
     openCart();
@@ -643,9 +663,11 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
       : isWeddingPackage
         ? "English Edition"
         : undefined;
-    const activeImg = (hasEditionSelection && selectedEdition === "ar" && arabicImages.length > 0)
-      ? arabicImages[0]
-      : (packageData.imgUrl || "");
+    const activeImg = isOutletSelected && outletImages.length > 0
+      ? outletImages[0]
+      : (hasEditionSelection && selectedEdition === "ar" && arabicImages.length > 0)
+        ? arabicImages[0]
+        : (packageData.imgUrl || "");
 
     const effectiveEdition = hasEditionSelection
       ? selectedEdition
@@ -657,6 +679,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
         ? selectedVariantIndex
         : undefined,
       edition: effectiveEdition,
+      isOutlet: isOutletSelected,
     });
 
     const price = pricing.price;
@@ -685,6 +708,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
       quantity,
       edition: activeEdition,
       editionName: activeEditionName,
+      isOutlet: isOutletSelected,
     });
 
     router.push("/subscription/checkout");
@@ -811,6 +835,22 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
       ? "en"
       : (locale === "ar" ? "ar" : "en");
 
+  // Outlet is available strictly on the English edition when enabled in dashboard
+  const hasOutletEnabled = Boolean(displayPackage?.enableOutlet);
+  const isEnglishEditionActive = !hasEditionSelection || selectedEdition === "en";
+  const canSelectOutlet = hasOutletEnabled && isEnglishEditionActive;
+  const isOutletSelected = canSelectOutlet && selectedCondition === "outlet";
+  const outletDiscountPercent =
+    typeof displayPackage?.outletDiscountPercent === "number" &&
+      displayPackage.outletDiscountPercent > 0 &&
+      displayPackage.outletDiscountPercent <= 100
+      ? displayPackage.outletDiscountPercent
+      : 30;
+
+  const outletImages = (displayPackage?.outletImages || []).filter(
+    (url, index, arr) => Boolean(url) && arr.indexOf(url) === index
+  );
+
   const selectedVariant =
     displayPackage.variants && selectedVariantIndex >= 0
       ? displayPackage.variants[selectedVariantIndex]
@@ -819,6 +859,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
   const activePricing = resolvePackagePrice(displayPackage, {
     variant: selectedVariant,
     edition: effectiveEdition,
+    isOutlet: isOutletSelected,
   });
 
   const activePrice = activePricing.price;
@@ -848,9 +889,11 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
   ].filter((url, index, arr) => Boolean(url) && arr.indexOf(url) === index);
 
   const galleryImages =
-    hasEditionSelection && selectedEdition === "ar" && arabicImages.length > 0
-      ? arabicImages
-      : englishImages;
+    isOutletSelected && outletImages.length > 0
+      ? outletImages
+      : hasEditionSelection && selectedEdition === "ar" && arabicImages.length > 0
+        ? arabicImages
+        : englishImages;
 
   return (
     <div className="bg-creamey text-foreground min-h-screen pb-24 font-sans">
@@ -912,6 +955,17 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                 className="object-contain p-2 transition-transform duration-300 group-hover/mainimg:scale-[1.02]"
                 priority
               />
+
+              {/* Outlet Sample Badge */}
+              {isOutletSelected && (
+                <div className="absolute top-3 left-3 rtl:left-auto rtl:right-3 z-10 flex items-center gap-1.5 bg-lovely text-creamey text-xs font-bold px-3 py-1.5 rounded-full shadow-md border border-white/25">
+                  <span>
+                    {locale === "ar"
+                      ? `عينة أوتلت • خصم ${outletDiscountPercent}%`
+                      : `Outlet Sample • ${outletDiscountPercent}% OFF`}
+                  </span>
+                </div>
+              )}
 
               {/* Zoom hint badge */}
               <div className="absolute bottom-3 right-3 bg-black/60 text-white rounded-full p-2 opacity-0 group-hover/mainimg:opacity-100 transition-opacity pointer-events-none shadow-md">
@@ -1037,6 +1091,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                               edition: (pkg.enableArabicEdition === true || (pkg.enableArabicEdition !== false && isGehazPackage))
                                 ? selectedEdition
                                 : (locale === "ar" ? "ar" : "en"),
+                              isOutlet: isOutletSelected && Boolean(pkg.enableOutlet),
                             });
                             return (
                               <span
@@ -1075,80 +1130,174 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                 </div>
               )}
 
-              {/* Planner Edition Selector (Arabic vs English for Gehaz, English default for Wedding) */}
+              {/* Compact Planner Edition Switch (Arabic vs English for Gehaz, English default for Wedding) */}
               {(hasEditionSelection || isWeddingPackage) && (
-                <div className="mb-6 bg-pinkey/50 border-2 border-lovely/30 p-4 rounded-2xl shadow-sm">
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className={`${thirdFont.className} text-lg font-bold text-lovely flex items-center gap-2`}>
-                      <span>{locale === "ar" ? "لغة البلانر (النسخة)" : "Planner Edition"}</span>
-                    </h3>
-                    <span className="text-xs bg-lovely text-white font-semibold px-2.5 py-0.5 rounded-full">
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-1.5 px-1">
+                    <span className="text-xs uppercase tracking-wider font-bold text-lovely">
+                      {locale === "ar" ? "لغة البلانر" : "Planner Edition"}
+                    </span>
+                    <span className="text-[11px] font-semibold text-lovely/75">
                       {hasEditionSelection && selectedEdition === "ar"
-                        ? (locale === "ar" ? "النسخة العربية" : "Arabic Edition")
-                        : "English Edition"}
+                        ? (locale === "ar" ? "محتوى وغلاف بالعربي" : "Arabic pages & cover")
+                        : (locale === "ar" ? "محتوى وغلاف بالإنجليزي" : "English pages & cover")}
                     </span>
                   </div>
-                  <div className={`grid ${hasEditionSelection ? "grid-cols-2" : "grid-cols-1"} gap-3`}>
+                  <div className="flex bg-pinkey/40 border border-lovely/40 rounded-full p-1 shadow-inner">
                     {hasEditionSelection && (
                       <button
                         type="button"
-                        onClick={() => setSelectedEdition("ar")}
-                        className={`p-3.5 rounded-xl border-2 text-start transition-all cursor-pointer flex flex-col justify-between ${selectedEdition === "ar"
-                          ? "border-lovely bg-creamey shadow-md ring-2 ring-lovely/20"
-                          : "border-lovely/20 bg-white/60 hover:bg-white/90"
-                          }`}
+                        onClick={() => {
+                          setSelectedEdition("ar");
+                          setCurrentImageIndex(0);
+                        }}
+                        className={`flex-1 py-2 px-3 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 flex-wrap ${
+                          selectedEdition === "ar"
+                            ? "bg-lovely text-creamey shadow-sm"
+                            : "text-lovely hover:bg-lovely/10"
+                        }`}
                         id="edition-btn-ar"
                       >
-                        <div className="flex items-center justify-between mb-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm sm:text-base text-lovely">
-                              النسخة العربية
-                            </span>
-                            <span className="text-[10px] bg-lovely/15 text-lovely font-bold px-2 py-0.5 rounded-full">
-                              {locale === "ar" ? "حجز مسبق" : "Pre-order"}
-                            </span>
-                          </div>
-                          {selectedEdition === "ar" && (
-                            <span className="w-2.5 h-2.5 rounded-full bg-lovely"></span>
-                          )}
-                        </div>
-                        <p className="text-xs sm:text-sm text-lovely/80 leading-snug font-medium">
-                          {locale === "ar"
-                            ? "محتوى وغلاف البلانر باللغة العربية"
-                            : "Arabic planner pages, prompts & cover"}
-                        </p>
+                        <span>النسخة العربية</span>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                            selectedEdition === "ar"
+                              ? "bg-creamey/20 text-creamey"
+                              : "bg-lovely/15 text-lovely"
+                          }`}
+                        >
+                          {locale === "ar" ? "حجز مسبق" : "Pre-order"}
+                        </span>
                       </button>
                     )}
 
                     <button
                       type="button"
-                      onClick={() => setSelectedEdition("en")}
-                      className={`p-3.5 rounded-xl border-2 text-start transition-all cursor-pointer flex flex-col justify-between ${(!hasEditionSelection || selectedEdition === "en")
-                        ? "border-lovely bg-creamey shadow-md ring-2 ring-lovely/20"
-                        : "border-lovely/20 bg-white/60 hover:bg-white/90"
-                        }`}
+                      onClick={() => {
+                        setSelectedEdition("en");
+                        setCurrentImageIndex(0);
+                      }}
+                      className={`flex-1 py-2 px-3 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 flex-wrap ${
+                        !hasEditionSelection || selectedEdition === "en"
+                          ? "bg-lovely text-creamey shadow-sm"
+                          : "text-lovely hover:bg-lovely/10"
+                      }`}
                       id="edition-btn-en"
                     >
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm sm:text-base text-lovely">
-                            English Edition
-                          </span>
-                          <span className="text-[10px] bg-lovely/15 text-lovely font-bold px-2 py-0.5 rounded-full">
-                            {locale === "ar" ? "حجز مسبق" : "Pre-order"}
-                          </span>
-                        </div>
-                        {(!hasEditionSelection || selectedEdition === "en") && (
-                          <span className="w-2.5 h-2.5 rounded-full bg-lovely"></span>
-                        )}
-                      </div>
-                      <p className="text-xs sm:text-sm text-lovely/80 leading-snug font-medium">
-                        {locale === "ar"
-                          ? "محتوى وغلاف البلانر باللغة الإنجليزية"
-                          : "English planner pages, prompts & cover"}
-                      </p>
+                      <span>English Edition</span>
+                      {!isOutletSelected && (
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                            !hasEditionSelection || selectedEdition === "en"
+                              ? "bg-creamey/20 text-creamey"
+                              : "bg-lovely/15 text-lovely"
+                          }`}
+                        >
+                          {locale === "ar" ? "حجز مسبق" : "Pre-order"}
+                        </span>
+                      )}
                     </button>
                   </div>
+                </div>
+              )}
+
+              {/* Compact Planner Condition Switch (New vs Outlet - English Edition Only) */}
+              {hasOutletEnabled && isEnglishEditionActive && (
+                <div className="mb-5">
+                  <div className="grid grid-cols-2 items-stretch bg-pinkey/40 border border-lovely/40 rounded-full p-1 shadow-inner">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCondition("new");
+                        setCurrentImageIndex(0);
+                      }}
+                      className={`py-2 px-3 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer flex flex-col items-center justify-center ${selectedCondition === "new"
+                        ? "bg-lovely text-creamey shadow-sm"
+                        : "text-lovely hover:bg-lovely/10"
+                        }`}
+                      id="condition-btn-new"
+                    >
+                      <span>{locale === "ar" ? "جديد (New)" : "New"}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCondition("outlet");
+                        setCurrentImageIndex(0);
+                      }}
+                      className={`py-2 px-3 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer flex flex-col items-center justify-center leading-tight ${selectedCondition === "outlet"
+                        ? "bg-lovely text-creamey shadow-sm"
+                        : "text-lovely hover:bg-lovely/10"
+                        }`}
+                      id="condition-btn-outlet"
+                    >
+                      <span className="inline-flex items-center justify-center gap-1.5">
+                        <span>{locale === "ar" ? "أوتلت" : "Outlet"}</span>
+                        <span
+                          className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${selectedCondition === "outlet"
+                            ? "bg-creamey text-lovely"
+                            : "bg-lovely text-creamey"
+                            }`}
+                        >
+                          {locale === "ar" ? `-${outletDiscountPercent}%` : `${outletDiscountPercent}% OFF`}
+                        </span>
+                      </span>
+                      <span className="text-[10px] opacity-90 font-semibold mt-0.5">
+                        {locale === "ar" ? "جاهز للشحن" : "Ready to ship"}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Small note explaining Outlet */}
+                  <p className="mt-2 text-lovely px-1 text-xs text-lovely/85 leading-relaxed">
+                    <strong className="text-lovely">
+                      {locale === "ar" ? "يعني إيه أوتلت؟ " : "What is Outlet? "}
+                    </strong>
+                    {locale === "ar"
+                      ? "عيوب خارجية بسيطة في الغلاف فقط، الصفحات الداخلية سليمة 100% مع نفس المميزات الرقمية الكاملة وجاهز للشحن الفوري."
+                      : "Minor outer cover marks only — 100% intact inside, same full digital access, and ready to ship."}
+                    {outletImages.length > 0 && (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOutletModalImageIndex(0);
+                            setIsOutletModalOpen(true);
+                          }}
+                          className="font-bold text-lovely underline hover:opacity-80 cursor-pointer"
+                          id="view-outlet-photos-btn"
+                        >
+                          {locale === "ar"
+                            ? `شوفي الصور (${outletImages.length})`
+                            : `See photos (${outletImages.length})`}
+                        </button>
+                      </>
+                    )}
+                  </p>
+                </div>
+              )}
+
+              {/* Subtle cross-link when on Arabic edition if Outlet is enabled for English */}
+              {hasOutletEnabled && !isEnglishEditionActive && (
+                <div className="mb-6 p-3 bg-white/80 border border-dashed border-lovely/40 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-lovely">
+                  <span>
+                    {locale === "ar"
+                      ? ` متاح نسخ أوتلت بخصم ${outletDiscountPercent}% (جاهزة للشحن الفوري) للنسخة الإنجليزية فقط.`
+                      : ` Outlet copies (${outletDiscountPercent}% OFF • Ready to ship) are available for the English Edition.`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedEdition("en");
+                      setSelectedCondition("outlet");
+                      setCurrentImageIndex(0);
+                    }}
+                    className="font-bold underline text-lovely hover:opacity-80 cursor-pointer"
+                  >
+                    {locale === "ar" ? "عرض الأوتلت الإنجليزي" : "Switch to English Outlet"}
+                  </button>
                 </div>
               )}
 
@@ -1163,6 +1312,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                       const vPricing = resolvePackagePrice(packageData, {
                         variant,
                         edition: effectiveEdition,
+                        isOutlet: isOutletSelected,
                       });
                       return (
                         <div
@@ -1643,6 +1793,153 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
           </div>
         </div>
       )}
+      {/* Outlet Real Photos Preview Modal */}
+      {isOutletModalOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+          onClick={() => setIsOutletModalOpen(false)}
+        >
+          <div
+            className="bg-creamey rounded-2xl max-w-lg w-full mx-4 relative shadow-2xl border-2 border-lovely overflow-hidden max-h-[90vh] flex flex-col"
+            dir={locale === "ar" ? "rtl" : "ltr"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between p-4 border-b border-lovely/20 bg-pinkey/40">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className={`${thirdFont.className} text-lg font-bold text-lovely`}>
+                  {locale === "ar" ? "صور نسخ الأوتلت (English Edition)" : "Outlet Planner Photos (English Edition)"}
+                </h2>
+                <span className="text-[11px] bg-lovely text-white font-bold px-2.5 py-0.5 rounded-full">
+                  {locale === "ar" ? `خصم ${outletDiscountPercent}%` : `${outletDiscountPercent}% OFF`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOutletModalOpen(false)}
+                className="text-lovely hover:text-lovely/70 transition-colors cursor-pointer"
+                aria-label="Close outlet preview"
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4">
+              {outletImages.length > 0 && (
+                <div className="space-y-3">
+                  <div className="relative aspect-square rounded-xl overflow-hidden border-2 border-lovely/30 bg-white">
+                    <Image
+                      src={outletImages[outletModalImageIndex] || outletImages[0]}
+                      alt={`Outlet sample ${outletModalImageIndex + 1}`}
+                      fill
+                      className="object-contain p-2"
+                      unoptimized
+                    />
+                    {outletImages.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOutletModalImageIndex((prev) =>
+                              prev === 0 ? outletImages.length - 1 : prev - 1
+                            )
+                          }
+                          className="absolute left-2 top-1/2 -translate-y-1/2 bg-creamey/90 hover:bg-creamey text-lovely rounded-full p-1.5 shadow-md cursor-pointer"
+                        >
+                          <ChevronLeftIcon size={20} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOutletModalImageIndex((prev) =>
+                              prev === outletImages.length - 1 ? 0 : prev + 1
+                            )
+                          }
+                          className="absolute right-2 top-1/2 -translate-y-1/2 bg-creamey/90 hover:bg-creamey text-lovely rounded-full p-1.5 shadow-md cursor-pointer"
+                        >
+                          <ChevronRight size={20} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  {outletImages.length > 1 && (
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {outletImages.map((img, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setOutletModalImageIndex(idx)}
+                          className={`relative w-16 h-16 rounded-lg overflow-hidden border-2 flex-shrink-0 cursor-pointer ${outletModalImageIndex === idx
+                            ? "border-lovely ring-2 ring-lovely/30"
+                            : "border-lovely/20 opacity-70 hover:opacity-100"
+                            }`}
+                        >
+                          <Image
+                            src={img}
+                            alt={`Outlet thumb ${idx + 1}`}
+                            fill
+                            className="object-cover"
+                            unoptimized
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="bg-white/80 border border-lovely/20 rounded-xl p-3.5 space-y-2 text-xs sm:text-sm text-lovely">
+                <p className="font-bold text-lovely">
+                  {locale === "ar" ? "يعني إيه نسخة أوتلت؟" : "What to expect with an Outlet copy:"}
+                </p>
+                <ul className="space-y-1.5 list-disc list-inside text-lovely/90">
+                  <li>
+                    {locale === "ar"
+                      ? "عيوب شكلية بسيطة جدًا في الغلاف أو الأطراف الخارجية فقط."
+                      : "Minor cosmetic marks on the outer cover or edges only."}
+                  </li>
+                  <li>
+                    {locale === "ar"
+                      ? "كل الصفحات الداخلية سليمة ونظيفة 100%."
+                      : "All inner pages are 100% clean, complete, and intact."}
+                  </li>
+                  <li>
+                    {locale === "ar"
+                      ? "تشمل نفس الوصول الرقمي الكامل (الفيديوهات، الخصومات، وجروب الواتساب)."
+                      : "Includes the exact same full digital access (videos, discounts & community)."}
+                  </li>
+                  <li className="font-semibold text-lovely">
+                    {locale === "ar"
+                      ? "جاهزة للشحن الفوري خلال 3-5 أيام عمل (بدون انتظار حجز مسبق) ⚡"
+                      : "Ready to ship immediately in 3–5 business days (no pre-order wait) ⚡"}
+                  </li>
+                  <li>
+                    {locale === "ar"
+                      ? "كمية محدودة — نسخ الأوتلت غير قابلة للاسترجاع."
+                      : "Limited stock — outlet items are final sale."}
+                  </li>
+                </ul>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedEdition("en");
+                  setSelectedCondition("outlet");
+                  setCurrentImageIndex(0);
+                  setIsOutletModalOpen(false);
+                }}
+                className="w-full bg-lovely text-creamey hover:bg-lovely/90 transition-colors rounded-full py-3 font-bold shadow-md cursor-pointer"
+              >
+                {locale === "ar"
+                  ? `اختاري نسخة الأوتلت (خصم ${outletDiscountPercent}%)`
+                  : `Select Outlet Copy (${outletDiscountPercent}% OFF)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Lightbox Modal with Dark Background */}
       {isLightboxOpen && galleryImages.length > 0 && (
         <div

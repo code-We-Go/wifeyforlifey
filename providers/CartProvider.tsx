@@ -145,21 +145,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
         (i) =>
           i.packageId === item.packageId &&
           i.duration === item.duration &&
-          (i.edition || "") === (item.edition || "")
+          (i.edition || "") === (item.edition || "") &&
+          Boolean(i.isOutlet) === Boolean(item.isOutlet)
       );
       if (existing) {
         return prev.map((i) =>
           i.packageId === item.packageId &&
           i.duration === item.duration &&
-          (i.edition || "") === (item.edition || "")
+          (i.edition || "") === (item.edition || "") &&
+          Boolean(i.isOutlet) === Boolean(item.isOutlet)
             ? { ...i, quantity: i.quantity + item.quantity }
             : i
         );
       }
       const editionSuffix = item.edition ? `-${item.edition}` : "";
+      const outletSuffix = item.isOutlet ? "-outlet" : "";
       const newSub: SubscriptionCartItem = {
         ...item,
-        cartItemId: `${item.packageId}-${item.duration}${editionSuffix}`
+        cartItemId: `${item.packageId}-${item.duration}${editionSuffix}${outletSuffix}`
       };
       return [...prev, newSub];
     });
