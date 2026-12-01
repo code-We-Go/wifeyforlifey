@@ -1201,8 +1201,8 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                 </div>
               )}
 
-              {/* Compact Planner Condition Switch (New vs Outlet - English Edition Only) */}
-              {hasOutletEnabled && isEnglishEditionActive && (
+              {/* Compact Planner Condition Switch (New vs Outlet - English Edition Only) - Temporarily hidden */}
+              {false && hasOutletEnabled && isEnglishEditionActive && (
                 <div className="mb-5">
                   <div className="grid grid-cols-2 items-stretch bg-pinkey/40 border border-lovely/40 rounded-full p-1 shadow-inner">
                     <button
@@ -1279,8 +1279,8 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                 </div>
               )}
 
-              {/* Subtle cross-link when on Arabic edition if Outlet is enabled for English */}
-              {hasOutletEnabled && !isEnglishEditionActive && (
+              {/* Subtle cross-link when on Arabic edition if Outlet is enabled for English - Temporarily hidden */}
+              {false && hasOutletEnabled && !isEnglishEditionActive && (
                 <div className="mb-6 p-3 bg-white/80 border border-dashed border-lovely/40 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-lovely">
                   <span>
                     {locale === "ar"
