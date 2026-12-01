@@ -210,6 +210,15 @@ const UnifiedCheckoutPage = () => {
   const [loyaltyDiscount, setLoyaltyDiscount] = useState(0);
   const [showTooltip, setShowTooltip] = useState(false);
 
+  const hasArabicEditionInCart = subscriptionItems.some((item) => item.edition === "ar");
+
+  useEffect(() => {
+    if (hasArabicEditionInCart && appliedDiscount) {
+      setAppliedDiscount(null);
+      setDiscountAmount(0);
+    }
+  }, [hasArabicEditionInCart, appliedDiscount]);
+
   const [subTotal, setSubTotal] = useState(0);
   const [total, setTotal] = useState(0);
 
@@ -369,7 +378,7 @@ const UnifiedCheckoutPage = () => {
     let computedEffectiveShipping = isFreeShipping ? 0 : shipping;
     let newDiscountAmount = 0;
 
-    if (appliedDiscount) {
+    if (appliedDiscount && !hasArabicEditionInCart) {
       if (appliedDiscount.calculationType === "PERCENTAGE") {
         newDiscountAmount = Math.round((calculatedSubTotal * appliedDiscount.value) / 100);
       } else if (appliedDiscount.calculationType === "FIXED_AMOUNT") {
@@ -557,8 +566,8 @@ const UnifiedCheckoutPage = () => {
       paymentMethod: payment,
       cash: payment, // Aligning field naming conventions
       instapayReciept: payment === "instapay" ? instapayReciept : undefined,
-      appliedDiscount: appliedDiscount?._id,
-      appliedDiscountAmount: discountAmount,
+      appliedDiscount: hasArabicEditionInCart ? undefined : appliedDiscount?._id,
+      appliedDiscountAmount: hasArabicEditionInCart ? 0 : discountAmount,
       loyalty: {
         redeemedPoints: Math.max(
           0,
@@ -1402,8 +1411,20 @@ const UnifiedCheckoutPage = () => {
 
             <DiscountSection
               redeemType="Subscription"
-              onDiscountApplied={setAppliedDiscount}
+              onDiscountApplied={(discount) => {
+                if (hasArabicEditionInCart) {
+                  setAppliedDiscount(null);
+                  return;
+                }
+                setAppliedDiscount(discount);
+              }}
               packagePrice={subscriptionItems.reduce((sum, item) => sum + item.price * item.quantity, 0)}
+              disabled={hasArabicEditionInCart}
+              disabledMessage={
+                isAr
+                  ? "أكواد الخصم غير متاحة عند وجود النسخة العربية في السلة."
+                  : "Discount codes are not available when the Arabic Edition is in your cart."
+              }
             />
 
             <LoyaltyPointsSection

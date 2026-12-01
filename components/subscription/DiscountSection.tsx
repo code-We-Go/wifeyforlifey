@@ -12,12 +12,16 @@ interface DiscountSectionProps {
   redeemType: string;
   onDiscountApplied: (discount: Discount | null) => void;
   packagePrice?: number; // Optional package price for subscription page
+  disabled?: boolean;
+  disabledMessage?: string;
 }
 
 const DiscountSection: React.FC<DiscountSectionProps> = ({
   onDiscountApplied,
   redeemType,
   packagePrice,
+  disabled = false,
+  disabledMessage,
 }) => {
   const t = useTranslations("checkoutPage");
   const [discountCode, setDiscountCode] = useState("");
@@ -27,8 +31,15 @@ const DiscountSection: React.FC<DiscountSectionProps> = ({
   const { cart } = useContext(cartContext);
 
   useEffect(() => {
+    if (disabled) {
+      setActiveDiscounts([]);
+      setError("");
+      setDiscountCode("");
+      onDiscountApplied(null);
+      return;
+    }
     fetchActiveDiscounts();
-  }, [cart, redeemType, packagePrice]);
+  }, [cart, redeemType, packagePrice, disabled]);
 
   const fetchActiveDiscounts = async () => {
     try {
@@ -72,6 +83,7 @@ const DiscountSection: React.FC<DiscountSectionProps> = ({
   };
 
   const handleApplyDiscount = async () => {
+    if (disabled) return;
     if (!discountCode.trim()) {
       setError("Please enter a discount code");
       return;
@@ -123,18 +135,22 @@ const DiscountSection: React.FC<DiscountSectionProps> = ({
           value={discountCode}
           onChange={(e) => setDiscountCode(e.target.value)}
           placeholder={t("discountPlaceholder")}
-          className="flex-1 placeholder:text-lovely/80 px-2 py-2 border bg-creamey text-lovely border-pinkey rounded-2xl focus:outline-none focus:right-1 focus:ring-lovely/30"
-          disabled={loading}
+          className="flex-1 placeholder:text-lovely/80 px-2 py-2 border bg-creamey text-lovely border-pinkey rounded-2xl focus:outline-none focus:right-1 focus:ring-lovely/30 disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled={loading || disabled}
         />
         <button
+          type="button"
           onClick={handleApplyDiscount}
-          disabled={loading}
+          disabled={loading || disabled}
           className="px-4 py-2 bg-lovely rounded-2xl hover:bg-lovely/90 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
         >
           {loading ? <LoadingSpinner size="sm" text={t("applying")} /> : t("apply")}
         </button>
       </div>
-      {error && <p className="mt-2 text-red-500 text-sm">{error}</p>}
+      {disabled && disabledMessage && (
+        <p className="mt-2 text-lovely/75 text-xs sm:text-sm font-medium">{disabledMessage}</p>
+      )}
+      {!disabled && error && <p className="mt-2 text-red-500 text-sm">{error}</p>}
     </div>
   );
 };
