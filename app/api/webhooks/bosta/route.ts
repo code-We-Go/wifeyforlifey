@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { ConnectDB } from "@/app/config/db";
 import ordersModel from "@/app/modals/ordersModel";
 import subscriptionsModel from "@/app/modals/subscriptionsModel";
+import {
+  getInventorySettings,
+  restockInventoryForSource,
+} from "@/app/services/inventoryService";
 import mongoose from "mongoose";
 
 // Connect to database
@@ -245,6 +249,42 @@ export async function POST(request: Request) {
         }
       );
 
+      // Optional auto-restock on return (60) or cancellation (48/49) — excluding lost/damaged (100/101)
+      if (stateCode === "60" || stateCode === "48" || stateCode === "49") {
+        try {
+          const invSettings = await getInventorySettings();
+          if (invSettings.autoRestockOnReturn) {
+            const restockReason =
+              stateCode === "60" ? "return_restock" : "cancellation_restock";
+            await restockInventoryForSource(
+              "subscription",
+              subscription._id,
+              restockReason,
+              "bosta_webhook"
+            );
+            if (updatedSubscription?.paymentID) {
+              const siblings = await subscriptionsModel
+                .find({
+                  paymentID: updatedSubscription.paymentID,
+                  _id: { $ne: updatedSubscription._id },
+                })
+                .select("_id")
+                .lean();
+              for (const sib of siblings as any[]) {
+                await restockInventoryForSource(
+                  "subscription",
+                  sib._id,
+                  restockReason,
+                  "bosta_webhook"
+                );
+              }
+            }
+          }
+        } catch (restockErr) {
+          console.error("[Bosta webhook] Subscription restock error:", restockErr);
+        }
+      }
+
       return NextResponse.json({
         success: true,
         message: "Subscription status updated successfully",
@@ -280,11 +320,24 @@ export async function POST(request: Request) {
       }
     );
 
-    // You can add additional logic here, such as:
-    // - Sending email notifications to customers
-    // - Updating inventory
-    // - Logging delivery events
-    // - Triggering other business processes
+    // Optional auto-restock on return (60) or cancellation (48/49) — excluding lost/damaged (100/101)
+    if (stateCode === "60" || stateCode === "48" || stateCode === "49") {
+      try {
+        const invSettings = await getInventorySettings();
+        if (invSettings.autoRestockOnReturn) {
+          const restockReason =
+            stateCode === "60" ? "return_restock" : "cancellation_restock";
+          await restockInventoryForSource(
+            "order",
+            order._id,
+            restockReason,
+            "bosta_webhook"
+          );
+        }
+      } catch (restockErr) {
+        console.error("[Bosta webhook] Order restock error:", restockErr);
+      }
+    }
 
     return NextResponse.json(
       {

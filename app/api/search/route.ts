@@ -16,6 +16,7 @@ export async function GET (request:Request){
     console.log('search'+searchValue)
     try{
         const res = await productModel.find({
+            showInShop: { $ne: false },
             $or: [
                 { title: { $regex: searchValue, $options: 'i' } },
                 { description: { $regex: searchValue, $options: 'i' } },

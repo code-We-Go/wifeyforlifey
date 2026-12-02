@@ -24,9 +24,9 @@ export async function POST(req: Request) {
       validatedItems = rawItems
         .map((item) => {
           const product = productMap.get(item.productId);
-          if (!product) {
+          if (!product || product.showInShop === false) {
             itemsChanged = true;
-            return null; // Product no longer exists
+            return null; // Product no longer exists or is component-only
           }
 
           const variant = product.variations?.find(

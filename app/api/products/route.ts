@@ -6,7 +6,7 @@ import subCategoryModel from "@/app/modals/subCategoryModel";
 import categoriesModel from "@/app/modals/categoriesModel";
 
 export async function GET(request: Request) {
-  console.log("registering"+subCategoryModel+categoriesModel)
+  console.log("registering" + subCategoryModel + categoriesModel)
   await ConnectDB();
   try {
     const { searchParams } = new URL(request.url);
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const sortBy = searchParams.get("sortBy");
     const search = searchParams.get("search");
 
-    let query: any = {};
+    let query: any = { showInShop: { $ne: false } };
 
     // Apply category filter (through subcategory)
     if (category) {
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     }
     if (featured) {
       const featuredProducts = await productsModel
-        .find({ featured: "true" })
+        .find({ featured: "true", showInShop: { $ne: false } })
         .sort({ order: -1, createdAt: -1 });
       return NextResponse.json({ data: featuredProducts }, { status: 200 });
     }
@@ -44,9 +44,13 @@ export async function GET(request: Request) {
       query.subCategoryID = new mongoose.Types.ObjectId(subcategory);
     }
     if (productID) {
-      const res = await productsModel.findById(productID);
-      console.log("product" + res.subCategoryID._id);
-
+      const res = await productsModel.findOne({
+        _id: productID,
+        showInShop: { $ne: false },
+      });
+      if (!res) {
+        return NextResponse.json({ data: null }, { status: 404 });
+      }
       return NextResponse.json({ data: res }, { status: 200 });
     }
     // Apply price range filter

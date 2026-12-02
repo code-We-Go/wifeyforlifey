@@ -29,8 +29,11 @@ export async function GET(req: Request) {
           
             const productIDs = collection.products || [];
           
-            // Fetch all products with those IDs
-            const products = await productsModel.find({ _id: { $in: productIDs } });
+            // Fetch all shop-visible products with those IDs
+            const products = await productsModel.find({
+              _id: { $in: productIDs },
+              showInShop: { $ne: false },
+            });
           
             return NextResponse.json({
               data: {

@@ -75,6 +75,9 @@ const OrderSchema = new Schema(
         editionName: { type: String, required: false },
         isPreOrder: { type: Boolean, default: false },
         deliveryPromiseDate: { type: String, required: false },
+        inventoryDeducted: { type: Boolean, default: false },
+        inventoryDeductedAt: { type: Date, required: false },
+        inventoryRestocked: { type: Boolean, default: false },
         createdAt: { type: Date, default: Date.now },
             expiresAt: { type: Date, required: false },
 

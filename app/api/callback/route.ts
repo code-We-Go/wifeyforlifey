@@ -16,7 +16,10 @@ import { generateEmailBody } from "@/utils/generateOrderEmail";
 import { getUserPreferredLanguage } from "@/utils/getUserPreferredLanguage";
 import subscriptionPaymentModel from "@/app/modals/subscriptionPaymentModel";
 import PendingPaymentModel from "@/app/modals/pendingPaymentModel";
-import { decreaseStock } from "@/app/utils/productUtils";
+import {
+  deductInventoryForOrder,
+  deductInventoryForSubscription,
+} from "@/app/services/inventoryService";
 
 // ─── Database Connection ─────────────────────────────────────────────
 const loadDB = async () => {
@@ -507,10 +510,11 @@ async function handleSubscription(
       );
     }
 
-    // Decrease stock for cart items if included in the subscription
-    if (paymentOp.cart && paymentOp.cart.length > 0) {
-      console.log("Decreasing stock for cart items in subscription:", paymentOp.cart.length);
-      await decreaseStock(paymentOp.cart);
+    // Deduct inventory for package BOM components + any cart items (idempotent & non-blocking)
+    try {
+      await deductInventoryForSubscription(created._id, "callback");
+    } catch (invError) {
+      console.error("[handleSubscription] Inventory deduction error:", invError);
     }
 
     // Ensure package is populated for downstream logic
@@ -1022,6 +1026,13 @@ async function handleOrder(
   if (!res.orderID && paymobOrderId && !mongoose.Types.ObjectId.isValid(paymobOrderId)) {
     res.orderID = paymobOrderId;
     await ordersModel.findByIdAndUpdate(res._id, { orderID: paymobOrderId });
+  }
+
+  // Deduct inventory for confirmed shop order (Card / InstaPay approval) — idempotent & non-blocking
+  try {
+    await deductInventoryForOrder(res._id, "callback");
+  } catch (invError) {
+    console.error("[handleOrder] Inventory deduction error:", invError);
   }
 
   // Bosta integration

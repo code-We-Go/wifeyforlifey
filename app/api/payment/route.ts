@@ -14,7 +14,7 @@ import UserModel, { PACKAGE_IDS } from "@/app/modals/userModel";
 import subscriptionPaymentModel from "@/app/modals/subscriptionPaymentModel";
 import PendingPaymentModel from "@/app/modals/pendingPaymentModel";
 import packageModel from "@/app/modals/packageModel";
-import { decreaseStock } from "@/app/utils/productUtils";
+import { deductInventoryForOrder } from "@/app/services/inventoryService";
 
 const loadDB = async () => {
   console.log("hna");
@@ -33,7 +33,6 @@ export async function POST(request: Request) {
   if (data.cash === "cash") {
     console.log("BOSTACHECK" + data.bostaZone);
     try {
-      await decreaseStock(items); // <-- Decrease stock before order creation
       console.log("redeemedLoyaltyPoints" + data.loyalty.redeemedPoints);
       console.log("appliedDiscount" + data.appliedDiscount);
 
@@ -78,6 +77,13 @@ export async function POST(request: Request) {
         bostaDistrict: data.bostaDistrict || "",
         bostaDistrictName: data.bostaDistrictName || "",
       });
+
+      // Deduct inventory atomically & idempotently for Cash order
+      try {
+        await deductInventoryForOrder(res._id, "cash_checkout");
+      } catch (invErr) {
+        console.error("[payment:cash] Inventory deduction error:", invErr);
+      }
 
       const loyalty = await LoyaltyTransactionModel.create({
         email: data.email,
@@ -790,8 +796,7 @@ export async function POST(request: Request) {
         console.log("orderData" + order.data.payment_keys[0].order_id);
         console.log("orderID " + order.data.payment_keys[0].order_id);
         console.log("subTotal " + order.data.payment_keys[0].order_id);
-        await decreaseStock(items); // <-- Decrease stock before order creation
-
+        // Note: Card order inventory is deducted on confirmation in /api/callback
         await ordersModel.create({
           email: data.email,
           orderID: order ? order.data.payment_keys[0].order_id : "",

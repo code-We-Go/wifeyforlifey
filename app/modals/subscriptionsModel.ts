@@ -122,6 +122,9 @@ const SubscriptionSchema = new Schema(
     //   default: "new",
     // },
     instapayReciept: { type: String, required: false },
+    inventoryDeducted: { type: Boolean, default: false },
+    inventoryDeductedAt: { type: Date, required: false },
+    inventoryRestocked: { type: Boolean, default: false },
     createdAt: {
       type: Date,
       default: Date.now,

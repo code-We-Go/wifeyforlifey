@@ -10,17 +10,19 @@ import { NextResponse } from "next/server";
 // loadDB();
 
 export async function GET(req: Request) {
-      await ConnectDB();
-    
+    await ConnectDB();
+
     const { searchParams } = new URL(req.url);
     const categoryID = searchParams.get("categoryID")!;
-    console.log('categoryID'+categoryID)
+    console.log('categoryID' + categoryID)
     // const page = parseInt(searchParams.get("page") || "1", 10);
     // const limit = 10;
     // const skip = (page - 1) * limit;
 
     try {
-        const products = await productModel.find({"SubCategoryID":categoryID}).sort({ createdAt: -1 });
+        const products = await productModel
+            .find({ SubCategoryID: categoryID, showInShop: { $ne: false } })
+            .sort({ createdAt: -1 });
         // const totalProducts = await productModel.countDocuments();
 
         return NextResponse.json({
