@@ -28,7 +28,10 @@ export async function GET(req: Request) {
   try {
     if (packageID) {
       // Fetch a single package by ID
-      const singlePackage = await packageModel.findById(packageID).populate("packageProducts");
+      const singlePackage = await packageModel.findById(packageID).populate({
+        path: "packageProducts",
+        match: { showInShop: { $ne: false } },
+      });
       if (!singlePackage) {
         return NextResponse.json({ error: "Package not found" }, { status: 404 });
       }
@@ -58,7 +61,10 @@ export async function GET(req: Request) {
     // Get packages with search filter and proper sorting
     const packages = await packageModel
       .find(searchQuery)
-      .populate("packageProducts")
+      .populate({
+        path: "packageProducts",
+        match: { showInShop: { $ne: false } },
+      })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit);

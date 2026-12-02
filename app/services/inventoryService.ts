@@ -613,7 +613,7 @@ export async function sendLowStockAlertEmails(
   `;
 
   const fromEmail =
-    process.env.SMTP_FROM || process.env.SMTP_EMAIL || "no-reply@wifeyforlifey.com";
+    process.env.SMTP_FROM || "noreply@shopwifeyforlifey.com";
 
   await Promise.allSettled(
     settings.alertRecipientEmails.map((recipient) =>
