@@ -104,8 +104,8 @@ const HeroSection = () => {
           <Image
             // className=" max-sm:scale-105 max-md:scale-125 md:aspect-auto"
             className=" max-sm:scale-110 max-md:scale-125 md:scale-105"
-            src="/hero/Brides Together.png"
-            // src="/cristmas/hero.png"
+            // src="/hero/Brides Together.png"
+            src="/cristmas/hero.png"
             alt="Brides Together"
             width={500}
             height={500}

@@ -423,8 +423,8 @@ export default function Header() {
                   alt="logo"
                   width={200}
                   height={150}
-                  // src={"/cristmas/logo.png"}
-                  src={"/logo/WifeyforLifeyPrimaryLogoCream.png"}
+                  src={"/cristmas/logo.png"}
+                  // src={"/logo/WifeyforLifeyPrimaryLogoCream.png"}
                 // src={"/birthday/birthdayLogo.png"}
                 />
               </Link>
@@ -675,10 +675,10 @@ export default function Header() {
                         alt="logo"
                         width={200}
                         height={150}
-                        // src={"/cristmas/logo.png"}
-                        src={
-                          "/logo/WifeyforLifeyPrimaryLogowithSloganCream.png"
-                        }
+                        src={"/cristmas/logo.png"}
+                        // src={
+                        //   "/logo/WifeyforLifeyPrimaryLogowithSloganCream.png"
+                        // }
                       // src={"/birthday/birthdayLogo.png"}
                       />
                     </Link>
@@ -817,7 +817,8 @@ export default function Header() {
                 alt="logo"
                 width={160}
                 height={120}
-                src={"/logo/WifeyforLifeyPrimaryLogoCream.png"}
+                src={"/cristmas/mobile.png"}
+                // src={"/logo/WifeyforLifeyPrimaryLogoCream.png"}
               // src={"/birthday/birthdayLogo.png"}
               />
             </Link>
@@ -893,8 +894,7 @@ export default function Header() {
         />
       </div> */}
       {/* Christmas Decoration - Desktop */}
-      {/* <div className="hidden bg-transparent md:flex w-full absolute top-full left-0 -mt-14 z-40 pointer-events-none">
-
+      <div className="hidden bg-transparent md:flex w-full absolute top-full left-0 -mt-14 z-40 pointer-events-none">
         <Image
           src="/cristmas/kharb2FullDesktop.png"
           alt="Christmas Decoration"
@@ -902,9 +902,9 @@ export default function Header() {
           height={100}
           className="w-full h-auto object-contain"
         />
-      </div> */}
+      </div>
       {/* Christmas Decoration - Mobile */}
-      {/* <div className="block md:hidden w-full absolute top-full left-0 -mt-10 z-40 pointer-events-none">
+      <div className="block md:hidden w-full absolute top-full left-0 -mt-10 z-40 pointer-events-none">
         <Image
           src="/cristmas/kharb2Long.png"
           alt="Christmas Decoration"
@@ -912,7 +912,7 @@ export default function Header() {
           height={100}
           className="w-full h-auto"
         />
-      </div> */}
+      </div>
       {/* Notifications Modal */}
       <Dialog open={isNotificationsOpen} onOpenChange={setIsNotificationsOpen}>
         <DialogContent className="sm:max-w-md bg-creamey">
