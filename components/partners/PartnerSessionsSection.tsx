@@ -16,6 +16,11 @@ import { sortSessions, SessionSortKey } from "@/components/shared/sessionSort";
 import ConsultantAvailabilityModal, {
   getAvailabilityNotice,
 } from "@/components/shared/ConsultantAvailabilityModal";
+import SubscriberOnlySessionModal from "@/components/shared/SubscriberOnlySessionModal";
+import {
+  AllowedSubscriptionPlan,
+  checkPartnerSessionAccess,
+} from "@/utils/partnerSessionAccess";
 import { localizePartnerSession } from "@/app/lib/localize";
 
 export type PartnerSessionVariant = {
@@ -49,6 +54,8 @@ export type PartnerSession = {
   order?: number;
   featured?: boolean;
   maxCapacity?: number;
+  subscribersOnly?: boolean;
+  allowedSubscriptionPlans?: AllowedSubscriptionPlan[];
   bookings?: Array<{
     _id?: string;
     orderId?: string;
@@ -99,6 +106,11 @@ export default function PartnerSessionsSection() {
   const [pendingBooking, setPendingBooking] = useState<{
     session: PartnerSession;
     variantIndex: number;
+  } | null>(null);
+  const [blockedModal, setBlockedModal] = useState<{
+    sessionTitle: string;
+    reason: "not_logged_in" | "subscription_required";
+    requiredPlans: AllowedSubscriptionPlan[];
   } | null>(null);
 
   useEffect(() => {
@@ -286,6 +298,24 @@ export default function PartnerSessionsSection() {
   // Show availability notice (if any) before opening the booking modal
   const requestBooking = (s: PartnerSession, variantIndex = 0) => {
     if (isSessionFullyBooked(s)) return;
+
+    // Gate subscriber-only sessions on the frontend before opening booking modal
+    if (s.subscribersOnly) {
+      const access = checkPartnerSessionAccess(s, {
+        isAuthenticated: Boolean(authSession?.user),
+        user: authSession?.user,
+      });
+      if (!access.canBook && access.reason) {
+        setSelectedForDetails(null);
+        setBlockedModal({
+          sessionTitle: s.title,
+          reason: access.reason,
+          requiredPlans: access.requiredPlans,
+        });
+        return;
+      }
+    }
+
     if (getAvailabilityNotice(s)) {
       setPendingBooking({ session: s, variantIndex });
       return;
@@ -1213,6 +1243,14 @@ export default function PartnerSessionsSection() {
           </div>
         </div>
       )}
+
+      <SubscriberOnlySessionModal
+        open={Boolean(blockedModal)}
+        onClose={() => setBlockedModal(null)}
+        sessionTitle={blockedModal?.sessionTitle}
+        reason={blockedModal?.reason || "subscription_required"}
+        requiredPlans={blockedModal?.requiredPlans || ["full_gehaz", "full_wedding"]}
+      />
     </div>
   );
 }

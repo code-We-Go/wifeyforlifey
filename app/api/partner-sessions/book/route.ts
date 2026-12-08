@@ -6,7 +6,13 @@ import { DiscountModel } from "@/app/modals/Discount";
 import PendingPaymentModel from "@/app/modals/pendingPaymentModel";
 import axios from "axios";
 import { PACKAGE_IDS } from "@/app/modals/userModel";
+import subscriptionsModel from "@/app/modals/subscriptionsModel";
 import { authenticateRequest } from "@/app/lib/mobileAuth";
+import {
+  checkPartnerSessionAccess,
+  getActiveFullPlans,
+  getRequiredPlansLabel,
+} from "@/utils/partnerSessionAccess";
 
 export async function POST(req: Request) {
   try {
@@ -66,21 +72,62 @@ export async function POST(req: Request) {
 
     // Resolve authenticated user subscription state from NextAuth session or mobile token
     const { isAuthenticated, user: authUser } = await authenticateRequest(req);
-    let hasActiveSubscription = false;
-    if (isAuthenticated && authUser && authUser.isSubscribed) {
-      const packageId =
-        authUser.subscription?.packageId?.toString() ||
-        authUser.subscriptions?.[0]?.packageID?.toString();
-      const isMini =
-        packageId === PACKAGE_IDS.MINI ||
-        packageId === PACKAGE_IDS.MINI_WEDDING;
 
-      const expiry = authUser.subscriptionExpiryDate;
-      if (!isMini && expiry) {
-        hasActiveSubscription = new Date(expiry).getTime() > Date.now();
-      } else {
-        hasActiveSubscription = false;
+    // Query authoritative active subscriptions from DB when authenticated (handles multi-subscription & fresh upgrades)
+    let dbSubscriptions: any[] | undefined = undefined;
+    if (isAuthenticated && authUser?.email) {
+      const normalizedEmail = String(authUser.email).toLowerCase().trim();
+      dbSubscriptions = await subscriptionsModel
+        .find({
+          $or: [
+            { email: normalizedEmail },
+            { giftRecipientEmail: normalizedEmail },
+          ],
+          subscribed: true,
+        })
+        .select("packageID subscribed expiryDate")
+        .lean();
+    }
+
+    // Enforce subscriber-only access for restricted sessions (Web + Mobile)
+    if (partnerSession.subscribersOnly) {
+      const access = checkPartnerSessionAccess(partnerSession, {
+        isAuthenticated,
+        user: authUser,
+        dbSubscriptions,
+      });
+
+      if (!access.canBook) {
+        if (access.reason === "not_logged_in") {
+          return NextResponse.json(
+            {
+              error: "Please sign in with an active subscription to book this session.",
+              code: "LOGIN_REQUIRED",
+              requiredPlans: access.requiredPlans,
+            },
+            { status: 401 }
+          );
+        }
+
+        const planLabel = getRequiredPlansLabel(access.requiredPlans, false);
+        return NextResponse.json(
+          {
+            error: `This session is exclusive to ${planLabel} subscribers.`,
+            code: "SUBSCRIPTION_REQUIRED",
+            requiredPlans: access.requiredPlans,
+          },
+          { status: 403 }
+        );
       }
+    }
+
+    let hasActiveSubscription = false;
+    if (isAuthenticated && authUser) {
+      const activeFullPlans =
+        dbSubscriptions !== undefined
+          ? getActiveFullPlans(dbSubscriptions)
+          : getActiveFullPlans(authUser);
+      hasActiveSubscription = activeFullPlans.length > 0;
     }
 
     let finalPrice = basePrice;

@@ -17,6 +17,8 @@ export function isSessionFullyBooked(session?: {
   );
 }
 import { useLocale, useTranslations } from "next-intl";
+import { Lock } from "lucide-react";
+import { getSubscribersOnlyBadgeText } from "@/utils/partnerSessionAccess";
 
 interface SessionCardProps {
   session: {
@@ -27,6 +29,8 @@ interface SessionCardProps {
     sessionType?: string;
     maxCapacity?: number;
     bookings?: Array<any>;
+    subscribersOnly?: boolean;
+    allowedSubscriptionPlans?: string[];
   };
   discountBadge?: string | null;
   onDetailsClick: () => void;
@@ -43,12 +47,23 @@ export default function SessionCard({
   const locale = useLocale();
   const isAr = locale === "ar";
   const t = useTranslations("common");
+  const subscribersBadge = getSubscribersOnlyBadgeText(session, isAr);
   return (
     <div className="relative flex flex-col gap-1 md:gap-2 w-full max-w-lg h-full bg-creamey border-2 border-lovely rounded-xl p-2 shadow-sm hover:shadow-md transition-shadow">
-      {/* Fully Booked Badge */}
-      {isFullyBooked && (
-        <div className="absolute top-3.5 start-3.5 z-20 bg-rose-600 text-white text-xs md:text-sm font-bold px-2.5 py-1 rounded-full shadow-md tracking-wide">
-          {isAr ? "مكتمل العدد" : "Fully Booked"}
+      {/* Top-start Badges (Fully Booked / Subscribers Only) */}
+      {(isFullyBooked || subscribersBadge) && (
+        <div className="absolute top-3.5 start-3.5 z-20 flex flex-col items-start gap-1">
+          {isFullyBooked && (
+            <div className="bg-rose-600 text-white text-xs md:text-sm font-bold px-2.5 py-1 rounded-full shadow-md tracking-wide">
+              {isAr ? "مكتمل العدد" : "Fully Booked"}
+            </div>
+          )}
+          {subscribersBadge && (
+            <div className="inline-flex items-center gap-1 bg-lovely text-creamey text-[11px] md:text-xs font-bold px-2.5 py-1 rounded-full shadow-md border border-creamey/30">
+              <Lock className="w-3 h-3 flex-shrink-0" />
+              <span>{subscribersBadge}</span>
+            </div>
+          )}
         </div>
       )}
 

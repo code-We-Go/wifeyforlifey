@@ -17,6 +17,11 @@ import { sortSessions, SessionSortKey } from "@/components/shared/sessionSort";
 import ConsultantAvailabilityModal, {
   getAvailabilityNotice,
 } from "@/components/shared/ConsultantAvailabilityModal";
+import SubscriberOnlySessionModal from "@/components/shared/SubscriberOnlySessionModal";
+import {
+  AllowedSubscriptionPlan,
+  checkPartnerSessionAccess,
+} from "@/utils/partnerSessionAccess";
 import useEmblaCarousel from "embla-carousel-react";
 import { useLocale, useTranslations } from "next-intl";
 import { headerStyle, subHeaderStyle } from "@/app/styles/style";
@@ -54,6 +59,8 @@ interface IPartnerSession {
   order?: number;
   featured?: boolean;
   maxCapacity?: number;
+  subscribersOnly?: boolean;
+  allowedSubscriptionPlans?: AllowedSubscriptionPlan[];
   bookings?: Array<any>;
   createdAt?: string | Date;
   updatedAt?: string | Date;
@@ -97,6 +104,11 @@ const ExpertSessions = () => {
   const [pendingBooking, setPendingBooking] = useState<{
     session: IPartnerSession;
     variantIndex: number;
+  } | null>(null);
+  const [blockedModal, setBlockedModal] = useState<{
+    sessionTitle: string;
+    reason: "not_logged_in" | "subscription_required";
+    requiredPlans: AllowedSubscriptionPlan[];
   } | null>(null);
 
   useEffect(() => {
@@ -331,6 +343,24 @@ const ExpertSessions = () => {
   // Show availability notice (if any) before opening the booking modal
   const requestBooking = (s: IPartnerSession, variantIndex = 0) => {
     if (isSessionFullyBooked(s)) return;
+
+    // Gate subscriber-only sessions on the frontend before opening booking modal
+    if (s.subscribersOnly) {
+      const access = checkPartnerSessionAccess(s, {
+        isAuthenticated: Boolean(authSession?.user),
+        user: authSession?.user,
+      });
+      if (!access.canBook && access.reason) {
+        setSelectedForDetails(null);
+        setBlockedModal({
+          sessionTitle: s.title,
+          reason: access.reason,
+          requiredPlans: access.requiredPlans,
+        });
+        return;
+      }
+    }
+
     if (getAvailabilityNotice(s)) {
       setPendingBooking({ session: s, variantIndex });
       return;
@@ -1262,6 +1292,14 @@ const ExpertSessions = () => {
           </div>
         </div>
       )}
+
+      <SubscriberOnlySessionModal
+        open={Boolean(blockedModal)}
+        onClose={() => setBlockedModal(null)}
+        sessionTitle={blockedModal?.sessionTitle}
+        reason={blockedModal?.reason || "subscription_required"}
+        requiredPlans={blockedModal?.requiredPlans || ["full_gehaz", "full_wedding"]}
+      />
     </section>
   );
 };
