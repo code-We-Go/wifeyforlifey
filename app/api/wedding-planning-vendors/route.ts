@@ -71,11 +71,12 @@ export async function GET(request: NextRequest) {
       query.toPrice = { ...query.toPrice, $gt: 0 };
     }
 
-    const vendors = await weddingPlanningVendorsModel
-      .find(query)
-      .sort(sortQuery);
-    console.log("Vendors", vendors);
-    return NextResponse.json({ data: vendors });
+    const [vendors, totalAllVendors] = await Promise.all([
+      weddingPlanningVendorsModel.find(query).sort(sortQuery),
+      weddingPlanningVendorsModel.countDocuments({}),
+    ]);
+    console.log("Vendors", vendors.length, "Total all vendors:", totalAllVendors);
+    return NextResponse.json({ data: vendors, totalAllVendors });
   } catch (error) {
     console.error("Error fetching wedding planning vendors:", error);
     return NextResponse.json(

@@ -5,7 +5,10 @@ import FavoriteCard from "./FavoriteCard";
 import FavoriteCardSkeleton from "./FavoriteCardSkeleton";
 import { thirdFont } from "@/fonts";
 import { Slider } from "@/components/ui/slider";
-import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { Lock } from "lucide-react";
+import { Link } from "@/i18n/routing";
+import { useLocale, useTranslations } from "next-intl";
 
 interface IFavorite {
   _id: string;
@@ -22,9 +25,18 @@ interface IFavorite {
   updatedAt: Date;
 }
 
-export default function FavoritesGrid() {
+interface FavoritesGridProps {
+  isSubscribed?: boolean;
+}
+
+export default function FavoritesGrid({
+  isSubscribed = true,
+}: FavoritesGridProps) {
   const t = useTranslations("accountPage");
+  const locale = useLocale();
   const [favorites, setFavorites] = useState<IFavorite[]>([]);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [isServerPreview, setIsServerPreview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState<string | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
@@ -40,7 +52,7 @@ export default function FavoritesGrid() {
       setLoading(true);
       setApiError(null);
       try {
-        const response = await fetch("/api/favorites");
+        const response = await fetch("/api/favorites?preview=true");
         const data = await response.json();
 
         if (!response.ok || data.error) {
@@ -51,6 +63,12 @@ export default function FavoritesGrid() {
 
         if (data.favorites) {
           setFavorites(data.favorites);
+          setTotalCount(
+            typeof data.totalCount === "number"
+              ? data.totalCount
+              : data.favorites.length
+          );
+          setIsServerPreview(Boolean(data.isPreview));
 
           // Find the maximum price for the slider
           const pricesArray = data.favorites
@@ -289,11 +307,86 @@ export default function FavoritesGrid() {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredFavorites?.map((favorite) => (
-                <FavoriteCard key={favorite._id} favorite={favorite} />
-              ))}
-            </div>
+            (() => {
+              const hasFullAccess = isSubscribed && !isServerPreview;
+              const FREE_PREVIEW_COUNT = 3;
+              const visibleFavorites = hasFullAccess
+                ? filteredFavorites
+                : filteredFavorites.slice(0, FREE_PREVIEW_COUNT);
+              const totalAvailable =
+                !hasFullAccess && totalCount !== null
+                  ? Math.max(totalCount, filteredFavorites.length)
+                  : filteredFavorites.length;
+              const lockedCount = hasFullAccess
+                ? 0
+                : Math.max(0, totalAvailable - FREE_PREVIEW_COUNT);
+              const blurredPreviewFavorites = hasFullAccess
+                ? []
+                : filteredFavorites.slice(
+                    FREE_PREVIEW_COUNT,
+                    FREE_PREVIEW_COUNT + 3
+                  );
+
+              return (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {visibleFavorites?.map((favorite) => (
+                      <FavoriteCard key={favorite._id} favorite={favorite} />
+                    ))}
+                  </div>
+
+                  {!hasFullAccess && lockedCount > 0 && (
+                    <div className="relative overflow-hidden rounded-2xl border-2 border-lovely/30 bg-creamey/60 p-4 min-h-[260px]">
+                      {/* Blurred preview cards behind the overlay */}
+                      {blurredPreviewFavorites.length > 0 && (
+                        <div
+                          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 blur-sm opacity-50 pointer-events-none select-none"
+                          aria-hidden="true"
+                        >
+                          {blurredPreviewFavorites.map((favorite) => (
+                            <FavoriteCard
+                              key={favorite._id}
+                              favorite={favorite}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Unlock CTA Overlay */}
+                      <div className="absolute inset-0 z-10 flex items-center justify-center bg-creamey/75 backdrop-blur-[2px] p-4">
+                        <div className="max-w-md w-full rounded-2xl border-2 border-lovely bg-creamey p-6 text-center shadow-xl space-y-3">
+                          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lovely/15 text-lovely">
+                            <Lock className="h-6 w-6" />
+                          </div>
+                          <h3
+                            className={`${thirdFont.className} text-xl font-bold text-lovely`}
+                          >
+                            {locale === "ar"
+                              ? `افتحي +${lockedCount} منتج تاني من مفضلات وايفي`
+                              : `Unlock ${lockedCount} More Wifey Favorites`}
+                          </h3>
+                          <p className="text-sm text-lovely/85 leading-relaxed">
+                            {locale === "ar"
+                              ? "اشتركي في الباقة الكاملة عشان تشوفي كل اختياراتنا المفضلة للجهاز والفرح بالأسعار واللينكات المباشرة."
+                              : "Subscribe to the Full Wifey Experience to unlock our complete curated list of favorite bridal finds with prices and direct links."}
+                          </p>
+                          <Link
+                            href="/package/GehazBestiePlanner"
+                            className="inline-block pt-1"
+                          >
+                            <Button className="rounded-full bg-lovely text-creamey hover:bg-lovely/90 px-6 py-2.5 font-bold shadow-md">
+                              {locale === "ar"
+                                ? "اشتركي الآن وافتحي الكل 💕"
+                                : "Subscribe to Unlock All 💕"}
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()
           )}
         </>
       )}

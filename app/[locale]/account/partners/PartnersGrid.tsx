@@ -25,9 +25,13 @@ interface Partner {
 
 interface PartnersGridProps {
   isFree?: boolean;
+  requiredPackages?: string[];
 }
 
-export default function PartnersGrid({ isFree }: PartnersGridProps) {
+export default function PartnersGrid({
+  isFree,
+  requiredPackages = [],
+}: PartnersGridProps) {
   const t = useTranslations("accountPage");
   const [partners, setPartners] = useState<Partner[]>([]);
   const [loading, setLoading] = useState(true);
@@ -123,23 +127,27 @@ export default function PartnersGrid({ isFree }: PartnersGridProps) {
     for (const sub of userSubs) {
       if (!sub || !sub.subscribed) continue;
 
+      const subPkgId = String(sub.packageID?._id || sub.packageID || "");
       const isMini =
-        String(sub.packageID?._id || sub.packageID) ===
-        "68bf6ae9c4d5c1af12cdcd37" ||
-        String(sub.packageID?._id || sub.packageID) ===
-        "6a2d9aec3def6ce76dc7babc";
+        subPkgId === "68bf6ae9c4d5c1af12cdcd37" ||
+        subPkgId === "6a2d9aec3def6ce76dc7babc";
       const isExpired =
         !isMini &&
         sub.expiryDate &&
         new Date(sub.expiryDate).getTime() < now;
       if (isExpired) continue;
 
+      // Enforce dashboard accountFeatures requiredPackages when configured
+      if (requiredPackages.length > 0 && !requiredPackages.includes(subPkgId)) {
+        continue;
+      }
+
       // Check package-level partner access
       const pkg = sub?.packageID; // populated package object
       if (pkg) {
         if (pkg.accessAllPartners) {
-         
-          
+          return true;
+        }
         const pkgPartners = Array.isArray(pkg.packagePartners)
           ? pkg.packagePartners
           : [];
@@ -150,19 +158,31 @@ export default function PartnersGrid({ isFree }: PartnersGridProps) {
         ) {
           return true;
         }
-      }
+        // If dashboard explicitly authorized this package via requiredPackages and package has no subset list
+        if (requiredPackages.length > 0 && pkgPartners.length === 0) {
+          return true;
+        }
       }
     }
     return false;
   };
 
   const getRequiredPackages = (partnerId: string) => {
+    if (requiredPackages.length > 0) {
+      const configured = allPackages.filter((pkg) =>
+        requiredPackages.includes(String(pkg._id))
+      );
+      if (configured.length > 0) return configured;
+    }
     return allPackages.filter((pkg) => {
       const pkgPartners = Array.isArray(pkg.packagePartners)
         ? pkg.packagePartners
         : [];
-      return pkgPartners.some(
-        (id: any) => String(extractId(id)) === String(partnerId)
+      return (
+        pkg.accessAllPartners ||
+        pkgPartners.some(
+          (id: any) => String(extractId(id)) === String(partnerId)
+        )
       );
     });
   };

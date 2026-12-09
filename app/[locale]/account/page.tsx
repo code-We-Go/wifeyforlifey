@@ -55,6 +55,11 @@ import PartnersGrid from "./partners/PartnersGrid";
 import FavoritesGrid from "./favorites/FavoritesGrid";
 import InspoTab from "./inspo/InspoTab";
 import ShoppingBestieTab from "./shopping-bestie/ShoppingBestieTab";
+import {
+  AccountFeatureConfig,
+  parseAccountFeatures,
+  hasAccountFeatureAccess,
+} from "@/utils/accountFeatureAccess";
 import InvitationsTab from "./invitations/InvitationsTab";
 import WeddingBestieTab from "./wedding-bestie/WeddingBestieTab";
 import { generateDeviceFingerprint } from "@/utils/fingerprint";
@@ -77,38 +82,16 @@ const AccountPage = () => {
   const searchParams = useSearchParams();
   const defaultTab = searchParams.get("tab") || "partners";
 
-  const [isPartnersFree, setIsPartnersFree] = useState(false);
-  const [isFavoritesFree, setIsFavoritesFree] = useState(false);
-  const [isInspoFree, setIsInspoFree] = useState(false);
-  const [isShoppingBestieFree, setIsShoppingBestieFree] = useState(false);
-  const [shoppingBestieRequiredPackages, setShoppingBestieRequiredPackages] = useState<string[]>([]);
+  const [accountFeaturesMap, setAccountFeaturesMap] = useState<
+    Record<string, AccountFeatureConfig>
+  >({});
 
   useEffect(() => {
     fetch("/api/account-features")
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (data.success && data.data) {
-          const pConfig = data.data.find((f: any) => f.featureKey === "partners");
-          if (pConfig?.accessType === "free") {
-            setIsPartnersFree(true);
-          }
-          const fConfig = data.data.find((f: any) => f.featureKey === "favorites");
-          if (fConfig?.accessType === "free") {
-            setIsFavoritesFree(true);
-          }
-          const iConfig = data.data.find((f: any) => f.featureKey === "inspo");
-          if (iConfig?.accessType === "free") {
-            setIsInspoFree(true);
-          }
-          const sbConfig = data.data.find((f: any) => f.featureKey === "shopping-bestie");
-          if (sbConfig) {
-            setIsShoppingBestieFree(sbConfig.accessType === "free");
-            setShoppingBestieRequiredPackages(
-              Array.isArray(sbConfig.requiredPackages)
-                ? sbConfig.requiredPackages.map((p: any) => String(p?._id || p))
-                : []
-            );
-          }
+          setAccountFeaturesMap(parseAccountFeatures(data.data));
         }
       })
       .catch(console.error);
@@ -2021,82 +2004,54 @@ const AccountPage = () => {
         )}
         {activeTab === "partners" && (
           <div>
-            <PartnersGrid isFree={isPartnersFree} />
+            <PartnersGrid
+              isFree={accountFeaturesMap["partners"]?.accessType === "free"}
+              requiredPackages={accountFeaturesMap["partners"]?.requiredPackages || []}
+            />
           </div>
         )}
 
         {activeTab === "favorites" && (
           <div>
-            {isFavoritesFree || user.isSubscribed || (user.weddingPlanningBestie && user.weddingPlanningBestie.isSubscribed) ? (
-              <FavoritesGrid />
-            ) : (
-              <div className="bg-lovely/10 border border-lovely rounded-lg p-6 text-center text-lovely font-semibold">
-                {t("subscribeToFavorites")}
-              </div>
-            )}
+            <FavoritesGrid
+              isSubscribed={hasAccountFeatureAccess(
+                accountFeaturesMap["favorites"],
+                user,
+                subscriptionDoc
+              )}
+            />
           </div>
         )}
 
         {activeTab === "inspo" && (
           <div>
-            {isInspoFree || user.isSubscribed || (user.weddingPlanningBestie && user.weddingPlanningBestie.isSubscribed) ? (
-              <InspoTab isFree={isInspoFree} />
-            ) : (
-              <div className="bg-lovely/10 border border-lovely rounded-lg p-6 text-center text-lovely font-semibold">
-                {t("subscribeToInspo")}
-              </div>
-            )}
+            <InspoTab
+              isFree={accountFeaturesMap["inspo"]?.accessType === "free"}
+              requiredPackages={accountFeaturesMap["inspo"]?.requiredPackages || []}
+            />
           </div>
         )}
 
-        {activeTab === "shopping-bestie" && (() => {
-          const now = Date.now();
-          const hasValidMainSub =
-            Boolean(user.isSubscribed) &&
-            (!user.subscriptionExpiryDate ||
-              new Date(user.subscriptionExpiryDate).getTime() > now);
-          const hasValidWeddingSub = Boolean(
-            user.weddingPlanningBestie && user.weddingPlanningBestie.isSubscribed
-          );
-
-          const activeUserPackageIds: string[] = [];
-          if (hasValidMainSub && user.subscription?.packageId) {
-            activeUserPackageIds.push(String(user.subscription.packageId));
-          }
-          if (hasValidWeddingSub) {
-            activeUserPackageIds.push("6965e63c6df4503dda02c12b");
-          }
-          if (
-            subscriptionDoc?.subscribed &&
-            (!subscriptionDoc.expiryDate ||
-              new Date(subscriptionDoc.expiryDate).getTime() > now)
-          ) {
-            const docPkgId = String(
-              subscriptionDoc.packageID?._id || subscriptionDoc.packageID || ""
-            );
-            if (docPkgId) activeUserPackageIds.push(docPkgId);
-          }
-
-          const hasRequiredPackage =
-            shoppingBestieRequiredPackages.length > 0
-              ? shoppingBestieRequiredPackages.some((reqId) =>
-                  activeUserPackageIds.includes(reqId)
-                )
-              : hasValidMainSub || hasValidWeddingSub;
-
-          const canAccessShoppingBestie =
-            isShoppingBestieFree || hasRequiredPackage;
-
-          return (
-            <div>
-              <ShoppingBestieTab isSubscribed={canAccessShoppingBestie} />
-            </div>
-          );
-        })()}
+        {activeTab === "shopping-bestie" && (
+          <div>
+            <ShoppingBestieTab
+              isSubscribed={hasAccountFeatureAccess(
+                accountFeaturesMap["shopping-bestie"],
+                user,
+                subscriptionDoc
+              )}
+            />
+          </div>
+        )}
 
         {activeTab === "wedding-planning-bestie" && (
           <div>
-            <WeddingBestieTab />
+            <WeddingBestieTab
+              isFree={accountFeaturesMap["wedding-planning-bestie"]?.accessType === "free"}
+              requiredPackages={
+                accountFeaturesMap["wedding-planning-bestie"]?.requiredPackages || []
+              }
+            />
           </div>
         )}
       </div>

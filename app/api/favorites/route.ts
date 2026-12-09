@@ -34,8 +34,16 @@ export async function GET(req: NextRequest) {
 
     let user = authUser;
 
+    const url = new URL(req.url);
+    const allowPreview = url.searchParams.get("preview") === "true";
+
     const favConfig = await accountFeatureModel.findOne({ featureKey: "favorites" });
     const isFree = favConfig?.accessType === "free";
+    const requiredPkgIds: string[] = Array.isArray(favConfig?.requiredPackages)
+      ? favConfig.requiredPackages.map((p: any) => String(p?._id || p || "")).filter(Boolean)
+      : [];
+
+    let isPreviewMode = false;
 
     if (!isFree) {
       if (!user) {
@@ -43,20 +51,48 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: "User not found" }, { status: 404 });
       }
 
-      // Check session/token flags first
-      let hasActiveSubscription = user.isSubscribed || (user.weddingPlanningBestie && user.weddingPlanningBestie.isSubscribed);
+      const normalizedEmail = String(user.email || "").toLowerCase().trim();
+      const activeSubQuery: any = {
+        $or: [
+          { email: normalizedEmail },
+          { giftRecipientEmail: normalizedEmail },
+        ],
+        subscribed: true,
+        $and: [
+          {
+            $or: [
+              { expiryDate: { $gt: new Date() } },
+              { expiryDate: { $exists: false } },
+              { expiryDate: null },
+              {
+                packageID: {
+                  $in: [
+                    "68bf6ae9c4d5c1af12cdcd37",
+                    "6a2d9aec3def6ce76dc7babc",
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      };
+      if (requiredPkgIds.length > 0) {
+        activeSubQuery.packageID = { $in: requiredPkgIds };
+      }
+
+      let hasActiveSubscription = false;
+
+      // Check session/token flags first ONLY when no specific requiredPackages are configured
+      if (requiredPkgIds.length === 0) {
+        hasActiveSubscription = Boolean(
+          user.isSubscribed ||
+            (user.weddingPlanningBestie && user.weddingPlanningBestie.isSubscribed)
+        );
+      }
 
       if (!hasActiveSubscription) {
-        // Fallback: check database directly for any active subscription under this user's email
-        const activeSub = await subscriptionsModel.findOne({
-          email: user.email,
-          subscribed: true,
-          $or: [
-            { expiryDate: { $gt: new Date() } },
-            { expiryDate: { $exists: false } },
-            { expiryDate: null }
-          ]
-        });
+        // Check database directly for an active matching subscription
+        const activeSub = await subscriptionsModel.findOne(activeSubQuery);
 
         if (activeSub) {
           hasActiveSubscription = true;
@@ -69,8 +105,16 @@ export async function GET(req: NextRequest) {
 
           if (subSub && subSub.parentSubscription?.subscribed) {
             const parentExpiry = subSub.parentSubscription.expiryDate;
-            const isParentActive = !parentExpiry || new Date(parentExpiry).getTime() > Date.now();
-            if (isParentActive) {
+            const isParentActive =
+              !parentExpiry || new Date(parentExpiry).getTime() > Date.now();
+            const parentPkgId = String(
+              subSub.parentSubscription.packageID?._id ||
+                subSub.parentSubscription.packageID ||
+                ""
+            );
+            const matchesPkg =
+              requiredPkgIds.length === 0 || requiredPkgIds.includes(parentPkgId);
+            if (isParentActive && matchesPkg) {
               hasActiveSubscription = true;
             }
           }
@@ -78,16 +122,18 @@ export async function GET(req: NextRequest) {
       }
 
       if (!hasActiveSubscription) {
-        console.warn(`[favorites] Subscription expired or missing for: ${authUser.email}`);
-        return NextResponse.json(
-          { error: "You need a subscription to access favorites" },
-          { status: 403 }
-        );
+        if (!allowPreview) {
+          console.warn(`[favorites] Subscription expired or missing for: ${authUser.email}`);
+          return NextResponse.json(
+            { error: "You need a subscription to access favorites" },
+            { status: 403 }
+          );
+        }
+        isPreviewMode = true;
       }
     }
 
     // Get query parameters for filtering
-    const url = new URL(req.url);
     const minPrice = url.searchParams.get("minPrice");
     const maxPrice = url.searchParams.get("maxPrice");
     const category = url.searchParams.get("category");
@@ -141,7 +187,19 @@ export async function GET(req: NextRequest) {
 
     console.log(`[favorites] DB query: ${JSON.stringify(query)}`);
 
-    // Fetch favorites
+    // Fetch favorites (limit to 6 items when in preview mode for non-subscribers)
+    if (isPreviewMode) {
+      const [favorites, totalCount] = await Promise.all([
+        FavoritesModel.find(query).sort({ createdAt: -1 }).limit(6),
+        FavoritesModel.countDocuments(query),
+      ]);
+      return NextResponse.json({
+        favorites,
+        totalCount,
+        isPreview: true,
+      });
+    }
+
     const favorites = await FavoritesModel.find(query).sort({ createdAt: -1 });
 
     console.log(`[favorites] Found ${favorites.length} favorite(s) for: ${authUser.email}`);
@@ -152,7 +210,7 @@ export async function GET(req: NextRequest) {
       console.warn(`[favorites] 0 results returned — total docs in collection: ${totalInCollection}, query used: ${JSON.stringify(query)}`);
     }
 
-    return NextResponse.json({ favorites });
+    return NextResponse.json({ favorites, totalCount: favorites.length, isPreview: false });
   } catch (error) {
     console.error("[favorites] Unexpected error:", error);
     return NextResponse.json(

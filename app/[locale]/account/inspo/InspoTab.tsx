@@ -38,9 +38,10 @@ const INSPO_BOARD_TRANSLATIONS: Record<string, string> = {
 
 interface InspoTabProps {
   isFree?: boolean;
+  requiredPackages?: string[];
 }
 
-const InspoTab = ({ isFree }: InspoTabProps) => {
+const InspoTab = ({ isFree, requiredPackages = [] }: InspoTabProps) => {
   const t = useTranslations("accountPage");
   const locale = useLocale();
   const searchParams = useSearchParams();
@@ -212,32 +213,39 @@ const InspoTab = ({ isFree }: InspoTabProps) => {
     for (const sub of userSubs) {
       if (!sub || !sub.subscribed) continue;
 
+      const subPkgId = String(sub.packageID?._id || sub.packageID || "");
       const isMini =
-        String(sub.packageID?._id || sub.packageID) ===
-        "68bf6ae9c4d5c1af12cdcd37" ||
-        String(sub.packageID?._id || sub.packageID) ===
-        "6a2d9aec3def6ce76dc7babc";
+        subPkgId === "68bf6ae9c4d5c1af12cdcd37" ||
+        subPkgId === "6a2d9aec3def6ce76dc7babc";
       const isExpired =
         !isMini &&
         sub.expiryDate &&
         new Date(sub.expiryDate).getTime() < now;
       if (isExpired) continue;
 
+      // Enforce dashboard accountFeatures requiredPackages when configured
+      if (requiredPackages.length > 0 && !requiredPackages.includes(subPkgId)) {
+        continue;
+      }
+
       // Check package-level inspo access
       const pkg = sub?.packageID; // populated package object
       if (pkg) {
         if (pkg.accessAllInspos) {
-          // If accessAllInspos is true, user has access to all inspos in the package
-          const pkgInspos = Array.isArray(pkg.packageInspos)
-            ? pkg.packageInspos
-            : [];
-          if (
-            pkgInspos.some(
-              (id: any) => String(extractId(id)) === String(boardId)
-            )
-          ) {
-            return true;
-          }
+          return true;
+        }
+        const pkgInspos = Array.isArray(pkg.packageInspos)
+          ? pkg.packageInspos
+          : [];
+        if (
+          pkgInspos.some(
+            (id: any) => String(extractId(id)) === String(boardId)
+          )
+        ) {
+          return true;
+        }
+        if (requiredPackages.length > 0 && pkgInspos.length === 0) {
+          return true;
         }
       }
     }
@@ -245,12 +253,21 @@ const InspoTab = ({ isFree }: InspoTabProps) => {
   };
 
   const getRequiredPackages = (boardId: string) => {
+    if (requiredPackages.length > 0) {
+      const configured = allPackages.filter((pkg) =>
+        requiredPackages.includes(String(pkg._id))
+      );
+      if (configured.length > 0) return configured;
+    }
     return allPackages.filter((pkg) => {
       const pkgInspos = Array.isArray(pkg.packageInspos)
         ? pkg.packageInspos
         : [];
-      return pkgInspos.some(
-        (id: any) => String(extractId(id)) === String(boardId)
+      return (
+        pkg.accessAllInspos ||
+        pkgInspos.some(
+          (id: any) => String(extractId(id)) === String(boardId)
+        )
       );
     });
   };
@@ -773,12 +790,8 @@ const InspoTab = ({ isFree }: InspoTabProps) => {
                   title={section.title}
                   pinCount={section.pins.length}
                   coverImages={coverImages}
-                  isLocked={isLocked}
-                  onClick={() =>
-                    isLocked
-                      ? handleLockedSectionClick(activeBoard.id)
-                      : navigateToSection(section.title)
-                  }
+                  isLocked={false}
+                  onClick={() => navigateToSection(section.title)}
                 />
               );
             })}
@@ -792,57 +805,107 @@ const InspoTab = ({ isFree }: InspoTabProps) => {
       const isLocked = activeBoard ? !checkAccess(activeBoard.id) : false;
       if (isLocked) {
         const pkgs = activeBoard ? getRequiredPackages(activeBoard.id) : [];
+        const previewPins = activeSection.pins.slice(0, 8);
+        const isAr = locale === "ar";
+        const getPkgDisplayName = (pkg: any) =>
+          isAr ? pkg.translations?.ar?.name || pkg.name : pkg.name;
+
         return (
           <div className="space-y-8">
             {renderHeader()}
-            <div className="flex flex-col items-center justify-center py-20 bg-creamey/30 rounded-3xl border-2 border-dashed border-lovely/20 px-6 text-center">
-              <div className="bg-white p-6 rounded-full shadow-xl mb-6">
-                <Lock size={48} className="text-lovely" />
-              </div>
-              <h3 className="text-2xl font-bold text-lovely mb-4">
-                Section Locked
-              </h3>
-              <p className="text-lovely/70 max-w-md mx-auto mb-8">
-                {pkgs.length > 0
-                  ? `This section is exclusive to ${pkgs
-                    .map((p) => p.name)
-                    .join(
-                      " and "
-                    )} packages. Please subscribe to view these inspiration boards.`
-                  : "Please subscribe to a package to view these inspiration boards."}
-              </p>
 
-              {pkgs.length > 0 && (
-                <div className="flex flex-wrap justify-center gap-4 mb-8">
-                  {pkgs.map((pkg) => (
-                    <Button
-                      key={pkg._id}
-                      onClick={() => {
-                        const pkgId = extractId(pkg._id);
-                        const isFullExperience =
-                          pkgId === "687396821b4da119eb1c13fe" || pkgId === "6965e63c6df4503dda02c12b";
-                        router.push(
-                          `/subscription/${pkgId}${isFullExperience && hasMiniPackage
-                            ? "?upgrade=true"
-                            : ""
-                          }`
-                        );
-                      }}
-                      className="bg-lovely text-white hover:bg-lovely/90 rounded-full px-6"
+            <div className="relative overflow-hidden rounded-3xl border-2 border-lovely/30 bg-creamey/60 p-4 min-h-[420px]">
+              {/* Blurred inspiration cards behind the CTA overlay */}
+              {previewPins.length > 0 && (
+                <div
+                  className="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4 blur-md opacity-55 pointer-events-none select-none"
+                  aria-hidden="true"
+                >
+                  {previewPins.map((pin) => (
+                    <div
+                      key={pin.id}
+                      className="break-inside-avoid relative rounded-xl overflow-hidden mb-4 bg-pinkey/30"
                     >
-                      Subscribe to {pkg.name}
-                    </Button>
+                      <CldImage
+                        src={pin.publicId}
+                        width={400}
+                        height={500}
+                        alt={pin.title || "Inspiration preview"}
+                        className="w-full h-auto object-cover"
+                      />
+                    </div>
                   ))}
                 </div>
               )}
 
-              <Button
-                onClick={navigateToRoot}
-                variant="outline"
-                className="rounded-full border-lovely text-lovely hover:bg-lovely hover:text-white px-8"
-              >
-                View Other Boards
-              </Button>
+              {/* Dynamic Required-Packages Unlock Overlay */}
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-creamey/70 backdrop-blur-[2px] p-4">
+                <div
+                  className="max-w-lg w-full rounded-2xl border-2 border-lovely bg-creamey p-6 text-center shadow-2xl space-y-4"
+                  dir={isAr ? "rtl" : "ltr"}
+                >
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lovely/15 text-lovely">
+                    <Lock className="h-6 w-6" />
+                  </div>
+
+                  <h3 className="text-xl sm:text-2xl font-bold text-lovely">
+                    {isAr
+                      ? `افتحي ${activeSection.pins.length} فكرة إنسبو في ${activeSection.title}`
+                      : `Unlock ${activeSection.pins.length} Inspiration Ideas in ${activeSection.title}`}
+                  </h3>
+
+                  <p className="text-sm text-lovely/90 leading-relaxed">
+                    {pkgs.length > 0
+                      ? isAr
+                        ? `هذا القسم متاح لمشتركات ${pkgs.map(getPkgDisplayName).join(" أو ")}. اشتركي الآن عشان تشوفي كل البوردات والأفكار الكاملة.`
+                        : `This sub-board is exclusive to ${pkgs
+                            .map(getPkgDisplayName)
+                            .join(" or ")} subscribers. Subscribe now to unlock all inspiration pins.`
+                      : isAr
+                        ? "اشتركي في إحدى الباقات الكاملة عشان تشوفي كل بوردات الأفكار والإنسبو."
+                        : "Subscribe to unlock all curated inspiration boards and pins."}
+                  </p>
+
+                  {pkgs.length > 0 && (
+                    <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                      {pkgs.map((pkg) => {
+                        const pkgId = extractId(pkg._id);
+                        const isFullExperience =
+                          pkgId === "687396821b4da119eb1c13fe" ||
+                          pkgId === "6965e63c6df4503dda02c12b";
+                        const targetUrl =
+                          isFullExperience && hasMiniPackage
+                            ? `/subscription/${pkgId}?upgrade=true`
+                            : pkg.slug
+                              ? `/package/${pkg.slug}`
+                              : `/subscription/${pkgId}`;
+
+                        return (
+                          <Button
+                            key={pkg._id}
+                            onClick={() => router.push(targetUrl)}
+                            className="bg-lovely text-creamey hover:bg-lovely/90 rounded-full px-5 py-2.5 text-sm font-bold shadow-md"
+                          >
+                            {isAr
+                              ? `اشتركي في ${getPkgDisplayName(pkg)}`
+                              : `Subscribe to ${getPkgDisplayName(pkg)}`}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div>
+                    <Button
+                      onClick={() => navigateToBoard(activeBoard!.title)}
+                      variant="outline"
+                      className="rounded-full border-lovely text-lovely hover:bg-lovely hover:text-white px-6 text-xs font-semibold"
+                    >
+                      {isAr ? "العودة للأقسام" : "Back to Sub-boards"}
+                    </Button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         );

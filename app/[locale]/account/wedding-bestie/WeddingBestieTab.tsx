@@ -67,7 +67,15 @@ const WEDDING_SUBCATEGORY_TRANSLATIONS: Record<string, string> = {
   "suits": "بدل عريس",
 };
 
-const WeddingBestieTab = () => {
+interface WeddingBestieTabProps {
+  isFree?: boolean;
+  requiredPackages?: string[];
+}
+
+const WeddingBestieTab = ({
+  isFree = false,
+  requiredPackages = [],
+}: WeddingBestieTabProps) => {
   const t = useTranslations("accountPage");
   const { data: session } = useSession();
   const router = useRouter();
@@ -110,6 +118,7 @@ const WeddingBestieTab = () => {
   const [loadingSubcategories, setLoadingSubcategories] = useState(false);
   const [selectedSubcategory, setSelectedSubcategory] = useState<any | null>(null);
   const [vendors, setVendors] = useState<any[]>([]);
+  const [totalAllVendors, setTotalAllVendors] = useState<number | null>(null);
   const [loadingVendors, setLoadingVendors] = useState(false);
   const [hasSubscription, setHasSubscription] = useState<boolean | null>(null);
   const [checkingSubscription, setCheckingSubscription] = useState(false);
@@ -268,12 +277,21 @@ const WeddingBestieTab = () => {
     );
   };
 
+  const requiredPackagesKey = requiredPackages.join(",");
+
   useEffect(() => {
     fetchCategories();
-    if (session?.user?.email) {
+  }, [locale]);
+
+  useEffect(() => {
+    if (isFree) {
+      setHasSubscription(true);
+    } else if (session?.user?.email) {
       checkSubscription();
+    } else {
+      setHasSubscription(false);
     }
-  }, [session?.user?.email, locale]);
+  }, [session?.user?.email, isFree, requiredPackagesKey]);
 
   const fetchCategories = async () => {
     try {
@@ -288,7 +306,16 @@ const WeddingBestieTab = () => {
   };
 
   const checkSubscription = async () => {
+    if (isFree) {
+      setHasSubscription(true);
+      return true;
+    }
     if (!session?.user?.email) return false;
+
+    const allowedPackages =
+      requiredPackages.length > 0
+        ? requiredPackages
+        : [WEDDING_EXPERIENCE_PACKAGE_ID];
 
     // Sub-subscription users (groom/bridesmaids) inherit parent access
     if (session.user.subSubscription && session.user.isSubscribed) {
@@ -303,9 +330,13 @@ const WeddingBestieTab = () => {
       const subscriptions = Array.isArray(res.data) ? res.data : [res.data];
 
       const isValid = subscriptions.some((sub: any) => {
-        const pkgId = sub.packageID?._id || sub.packageID;
-        const isCorrectPackage = pkgId === WEDDING_EXPERIENCE_PACKAGE_ID;
-        const isNotExpired = new Date(sub.expiryDate) > new Date();
+        const pkgId = String(sub.packageID?._id || sub.packageID || "");
+        const isCorrectPackage = allowedPackages.includes(pkgId);
+        const isMini =
+          pkgId === "68bf6ae9c4d5c1af12cdcd37" ||
+          pkgId === "6a2d9aec3def6ce76dc7babc";
+        const isNotExpired =
+          isMini || !sub.expiryDate || new Date(sub.expiryDate) > new Date();
         return isCorrectPackage && isNotExpired && sub.subscribed;
       });
 
@@ -343,6 +374,9 @@ const WeddingBestieTab = () => {
       if (sortOrder) url += `&sortBy=price&sortOrder=${sortOrder}`;
       const res = await axios.get(url);
       setVendors(res.data.data || []);
+      if (typeof res.data.totalAllVendors === "number") {
+        setTotalAllVendors(res.data.totalAllVendors);
+      }
     } catch (error) {
       console.error("Error fetching vendors:", error);
     } finally {
@@ -369,6 +403,9 @@ const WeddingBestieTab = () => {
       if (sortOrder) url += `&sortBy=price&sortOrder=${sortOrder}`;
       const res = await axios.get(url);
       setVendors(res.data.data || []);
+      if (typeof res.data.totalAllVendors === "number") {
+        setTotalAllVendors(res.data.totalAllVendors);
+      }
     } catch (error) {
       console.error("Error fetching vendors:", error);
     } finally {
@@ -405,9 +442,7 @@ const WeddingBestieTab = () => {
       {hasSubscription === false && (
         <div className="bg-pinkey/50 border-2 border-lovely/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
           <div className="flex items-center gap-3 text-center sm:text-left">
-            <div className="bg-lovely text-creamey p-3 rounded-2xl hidden sm:flex items-center justify-center">
-              <Package className="h-6 w-6" />
-            </div>
+
             <div>
               <h4 className={`text-lg font-bold text-lovely ${thirdFont.className}`}>
                 Unlock Full Wedding Planning Bestie Details
@@ -602,8 +637,29 @@ const WeddingBestieTab = () => {
                     ))}
                   </div>
                 ) : filteredVendors.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {filteredVendors.map((vendor) => {
+                  (() => {
+                    const hasFullAccess = Boolean(hasSubscription);
+                    const FREE_PREVIEW_COUNT = 3;
+                    const visibleVendors = hasFullAccess
+                      ? filteredVendors
+                      : filteredVendors.slice(0, FREE_PREVIEW_COUNT);
+                    const lockedCount = hasFullAccess
+                      ? 0
+                      : Math.max(0, filteredVendors.length - FREE_PREVIEW_COUNT);
+                    const blurredPreviewVendors = hasFullAccess
+                      ? []
+                      : filteredVendors.slice(
+                        FREE_PREVIEW_COUNT,
+                        FREE_PREVIEW_COUNT + 3
+                      );
+
+                    const subscribeHref =
+                      requiredPackages.length === 1 &&
+                        requiredPackages[0] === "687396821b4da119eb1c13fe"
+                        ? "/package/GehazBestiePlanner"
+                        : `/package/${WEDDING_BESTIE_SLUG}`;
+
+                    const renderVendorCard = (vendor: any, isPreviewBlur = false) => {
                       const coverImg =
                         (typeof vendor.coverImage === "string" && vendor.coverImage.trim()) ||
                         (Array.isArray(vendor.images) && vendor.images.find((img: any) => typeof img === "string" && img.trim())) ||
@@ -641,7 +697,7 @@ const WeddingBestieTab = () => {
 
                               <div className="text-xs sm:text-sm text-lovely/90 font-medium">
                                 <span className="font-bold text-lovely">{t("priceRange")}: </span>
-                                {hasSubscription ? (
+                                {hasSubscription || !isPreviewBlur ? (
                                   formatPriceRange(vendor)
                                 ) : (
                                   <span className="inline-flex items-center gap-1 font-bold text-lovely bg-pinkey/60 px-2 py-0.5 rounded-md text-xs">
@@ -658,7 +714,8 @@ const WeddingBestieTab = () => {
                           <div className="flex items-center justify-end w-full pt-2 border-t border-lovely/10">
                             <Button
                               type="button"
-                              onClick={() => setSelectedVendorDetails(vendor)}
+                              disabled={isPreviewBlur}
+                              onClick={() => !isPreviewBlur && setSelectedVendorDetails(vendor)}
                               className="bg-lovely text-creamey hover:bg-lovely/80 rounded-full px-5 py-2 text-xs font-bold shadow-sm transition-all w-full sm:w-auto"
                             >
                               {t("seeMore")}
@@ -666,8 +723,65 @@ const WeddingBestieTab = () => {
                           </div>
                         </div>
                       );
-                    })}
-                  </div>
+                    };
+
+                    return (
+                      <div className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {visibleVendors.map((vendor) => renderVendorCard(vendor, false))}
+                        </div>
+
+                        {!hasFullAccess && lockedCount > 0 && (
+                          <div className="relative overflow-hidden rounded-2xl border-2 border-lovely/30 bg-creamey/60 p-4 min-h-[260px] lg:min-h-[360px]">
+                            {/* Blurred preview cards behind the overlay */}
+                            {blurredPreviewVendors.length > 0 && (
+                              <div
+                                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 blur-sm opacity-50 pointer-events-none select-none"
+                                aria-hidden="true"
+                              >
+                                {blurredPreviewVendors.map((vendor) =>
+                                  renderVendorCard(vendor, true)
+                                )}
+                              </div>
+                            )}
+
+                            {/* Unlock CTA Overlay */}
+                            <div className="absolute inset-0 z-10 flex items-center justify-center bg-creamey/75 backdrop-blur-[2px] p-4">
+                              <div className="max-w-md w-full rounded-2xl border-2 border-lovely bg-creamey p-6 text-center shadow-xl space-y-3">
+                                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-lovely/15 text-lovely">
+                                  <Lock className="h-6 w-6" />
+                                </div>
+                                <h3 className={`${thirdFont.className} text-xl font-bold text-lovely`}>
+                                  {locale === "ar"
+                                    ? `افتحي +${lockedCount} مزود خدمة تاني في ${getCategoryName(selectedCategory)}`
+                                    : `Unlock ${lockedCount} More in ${getCategoryName(selectedCategory)}`}
+                                </h3>
+                                {totalAllVendors && totalAllVendors > filteredVendors.length && (
+                                  <div className="inline-flex items-center gap-1.5 rounded-full bg-pinkey/60 border border-lovely/20 px-3 py-1 text-xs font-bold text-lovely">
+                                    {locale === "ar"
+                                      ? ` إجمالي ${totalAllVendors} مزود خدمة في ${categories.length} أقسام مختلفة`
+                                      : ` ${totalAllVendors} total wedding vendors across ${categories.length} categories`}
+                                  </div>
+                                )}
+                                <p className="text-sm text-lovely/85 leading-relaxed">
+                                  {locale === "ar"
+                                    ? "اشتركي في الباقة الكاملة عشان تشوفي كل مزودي خدمات الفرح، الأسعار الكاملة، تفاصيل الباقات واللينكات المباشرة."
+                                    : "Subscribe to unlock the complete directory of vetted wedding vendors, full pricing, package details, and direct links."}
+                                </p>
+                                <Link href={subscribeHref} className="inline-block pt-1">
+                                  <Button className="rounded-full bg-lovely text-creamey hover:bg-lovely/90 px-6 py-2.5 font-bold shadow-md">
+                                    {locale === "ar"
+                                      ? "اشتركي الآن وافتحي الكل 💕"
+                                      : "Subscribe to Unlock All 💕"}
+                                  </Button>
+                                </Link>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()
                 ) : (
                   <div className="text-center py-12 bg-creamey rounded-xl border border-lovely/10">
                     <p className="text-lovely/60">{t("noVendorsFound")}</p>
@@ -692,14 +806,7 @@ const WeddingBestieTab = () => {
                 </h3>
                 <div className="text-xs md:text-sm text-lovely/80 font-medium">
                   <span className="font-bold text-lovely">{t("priceRange")}: </span>
-                  {hasSubscription ? (
-                    formatPriceRange(selectedVendorDetails)
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 font-bold text-lovely bg-pinkey/60 px-2.5 py-0.5 rounded-md text-xs">
-                      •••••• <Lock className="w-3.5 h-3.5 opacity-70" />
-                      <span className="text-[10px] text-lovely/70 font-normal ml-1 rtl:ml-0 rtl:mr-1">{t("subscribersOnly")}</span>
-                    </span>
-                  )}
+                  {formatPriceRange(selectedVendorDetails)}
                 </div>
               </div>
               <Button
