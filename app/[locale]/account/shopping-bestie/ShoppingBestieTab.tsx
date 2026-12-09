@@ -23,7 +23,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ZoomIn,
+  Lock,
 } from "lucide-react";
+import { Link } from "@/i18n/routing";
 import { thirdFont } from "@/fonts";
 import { Button } from "@/components/ui/button";
 import {
@@ -250,11 +252,10 @@ function StarRatingDisplay({
       {[1, 2, 3, 4, 5].map((star) => (
         <Star
           key={star}
-          className={`${iconClass} ${
-            star <= Math.round(rating)
-              ? "fill-amber-400 text-amber-400"
-              : "text-gray-300"
-          }`}
+          className={`${iconClass} ${star <= Math.round(rating)
+            ? "fill-amber-400 text-amber-400"
+            : "text-gray-300"
+            }`}
         />
       ))}
     </div>
@@ -283,11 +284,10 @@ function StarRatingInput({
           className="focus:outline-none transition-transform hover:scale-110"
         >
           <Star
-            className={`h-6 w-6 transition-colors ${
-              star <= (hovered || value)
-                ? "fill-amber-400 text-amber-400"
-                : "text-gray-300"
-            }`}
+            className={`h-6 w-6 transition-colors ${star <= (hovered || value)
+              ? "fill-amber-400 text-amber-400"
+              : "text-gray-300"
+              }`}
           />
         </button>
       ))}
@@ -449,10 +449,10 @@ function BrandCard({
         prev.map((r) =>
           r._id === reviewId
             ? {
-                ...r,
-                helpful: Array.from({ length: res.data.helpful }, (_, i) => `srv_${i}`),
-                notHelpful: Array.from({ length: res.data.notHelpful }, (_, i) => `srv_${i}`),
-              }
+              ...r,
+              helpful: Array.from({ length: res.data.helpful }, (_, i) => `srv_${i}`),
+              notHelpful: Array.from({ length: res.data.notHelpful }, (_, i) => `srv_${i}`),
+            }
             : r
         )
       );
@@ -503,11 +503,10 @@ function BrandCard({
 
   return (
     <div
-      className={`rounded-2xl border overflow-hidden bg-white/5 backdrop-blur-sm transition-all duration-300 hover:shadow-xl hover:shadow-lovely/10 group ${
-        brand.isFeatured
-          ? "border-lovely/40 ring-1 ring-lovely/20"
-          : "border-lovely/15"
-      }`}
+      className={`rounded-2xl border overflow-hidden bg-white/5 backdrop-blur-sm transition-all duration-300 hover:shadow-xl hover:shadow-lovely/10 group ${brand.isFeatured
+        ? "border-lovely/40 ring-1 ring-lovely/20"
+        : "border-lovely/15"
+        }`}
     >
       {/* Featured Badge */}
       {brand.isFeatured && (
@@ -612,7 +611,7 @@ function BrandCard({
             </span>
           </div>
         </div>
-                {/* Reviews Toggle */}
+        {/* Reviews Toggle */}
         {(brand.reviews?.length ?? brand.reviewCount) > 0 && (
           <div className="mt-4">
             <button
@@ -625,8 +624,8 @@ function BrandCard({
                   ? "إخفاء تجارب البنات"
                   : "شوفي تجارب البنات"
                 : showReviews
-                ? "Hide reviews"
-                : "Show reviews"}
+                  ? "Hide reviews"
+                  : "Show reviews"}
               {showReviews ? (
                 <ChevronUp className="h-3.5 w-3.5" />
               ) : (
@@ -695,11 +694,10 @@ function BrandCard({
                           <button
                             onClick={() => handleVote(review._id, "helpful")}
                             disabled={votedReviews.has(review._id)}
-                            className={`flex items-center gap-1 text-xs transition-colors disabled:cursor-default ${
-                              votedReviews.get(review._id) === "helpful"
+                            className={`flex items-center gap-1 text-xs transition-colors disabled:cursor-default ${votedReviews.get(review._id) === "helpful"
                               ? "text-lovely-500"
-                                : "text-lovely/50 hover:text-lovely"
-                            }`}
+                              : "text-lovely/50 hover:text-lovely"
+                              }`}
                           >
                             <ThumbsUp className="h-3 w-3" />
                           </button>
@@ -715,11 +713,10 @@ function BrandCard({
                           <button
                             onClick={() => handleVote(review._id, "notHelpful")}
                             disabled={votedReviews.has(review._id)}
-                            className={`flex items-center gap-1 text-xs transition-colors disabled:cursor-default ${
-                              votedReviews.get(review._id) === "notHelpful"
-                                ? "text-red-400"
-                                : "text-lovely/50 hover:text-lovely"
-                            }`}
+                            className={`flex items-center gap-1 text-xs transition-colors disabled:cursor-default ${votedReviews.get(review._id) === "notHelpful"
+                              ? "text-red-400"
+                              : "text-lovely/50 hover:text-lovely"
+                              }`}
                           >
                             <ThumbsDown className="h-3 w-3" />
                           </button>
@@ -755,13 +752,12 @@ function BrandCard({
           <button
             onClick={() => setShowFeedback(!showFeedback)}
             disabled={submitted}
-            className={`flex items-center gap-1.5 py-2.5 px-3 rounded-xl text-sm font-medium border transition-all duration-200 ${
-              submitted
-                ? "border-lovely/40 text-lovely/70 cursor-default"
-                : showFeedback
+            className={`flex items-center gap-1.5 py-2.5 px-3 rounded-xl text-sm font-medium border transition-all duration-200 ${submitted
+              ? "border-lovely/40 text-lovely/70 cursor-default"
+              : showFeedback
                 ? "bg-lovely/10 border-lovely text-lovely"
                 : "border-lovely/30 text-lovely/70 hover:border-lovely hover:text-lovely"
-            }`}
+              }`}
           >
             <Star className="h-4 w-4" />
             {submitted
@@ -769,8 +765,8 @@ function BrandCard({
                 ? "✓ تم التقييم"
                 : "✓ Rated"
               : locale === "ar"
-              ? "قيّمي البراند"
-              : "Rate"}
+                ? "قيّمي البراند"
+                : "Rate"}
           </button>
         </div>
 
@@ -867,7 +863,7 @@ function BrandCard({
             Review Image Preview
           </DialogTitle>
           {viewerImages && (
-            <div 
+            <div
               className="relative w-full h-full flex items-center justify-center touch-none outline-none"
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
@@ -1091,11 +1087,10 @@ function BrandSubmissionDialog() {
                         key={sub._id}
                         type="button"
                         onClick={() => toggleSubCategory(sub._id)}
-                        className={`text-xs px-2.5 py-1 rounded-full border transition-all ${
-                          formData.selectedSubCategories.includes(sub._id)
-                            ? "bg-lovely text-creamey border-lovely"
-                            : "bg-white/50 text-lovely/70 border-lovely/10 hover:border-lovely/30"
-                        }`}
+                        className={`text-xs px-2.5 py-1 rounded-full border transition-all ${formData.selectedSubCategories.includes(sub._id)
+                          ? "bg-lovely text-creamey border-lovely"
+                          : "bg-white/50 text-lovely/70 border-lovely/10 hover:border-lovely/30"
+                          }`}
                       >
                         {translateShoppingBestieTerm(sub.name, locale)}
                       </button>
@@ -1275,7 +1270,7 @@ export default function ShoppingBestieTab({
     // Fire-and-forget to the API
     axios
       .post(`/api/shopping-bestie/${brandId}/click`)
-      .catch(() => {/* OK to fail silently */});
+      .catch(() => {/* OK to fail silently */ });
   };
 
   const handleSubmitFeedback = async (
@@ -1304,21 +1299,21 @@ export default function ShoppingBestieTab({
   const subCategories = selectedCategory === "All"
     ? []
     : [
-        "All",
-        ...(categoriesData
-          .find((c) => c.name === selectedCategory)
-          ?.subcategories.map((s) => s.name)
-          .sort() || []),
-      ];
+      "All",
+      ...(categoriesData
+        .find((c) => c.name === selectedCategory)
+        ?.subcategories.map((s) => s.name)
+        .sort() || []),
+    ];
 
   // Client-side search and subcategory filter (categories/sort are server-side via query params)
   const filteredBrands = brands.filter((b) => {
     const matchesSearch = searchQuery
       ? b.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (b.categories ?? []).some((c) => c.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (b.subCategoryNames ?? []).some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()))
+      b.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      b.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (b.categories ?? []).some((c) => c.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (b.subCategoryNames ?? []).some((s) => s.toLowerCase().includes(searchQuery.toLowerCase()))
       : true;
 
     const matchesSubCats = selectedSubCategory === "All"
@@ -1391,11 +1386,10 @@ export default function ShoppingBestieTab({
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 ${
-                selectedCategory === cat
-                  ? "bg-lovely text-creamey shadow-sm"
-                  : "bg-lovely/10 text-lovely hover:bg-lovely/20 border border-lovely/20"
-              }`}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 ${selectedCategory === cat
+                ? "bg-lovely text-creamey shadow-sm"
+                : "bg-lovely/10 text-lovely hover:bg-lovely/20 border border-lovely/20"
+                }`}
             >
               {translateShoppingBestieTerm(cat, locale)}
             </button>
@@ -1409,11 +1403,10 @@ export default function ShoppingBestieTab({
               <button
                 key={subcat}
                 onClick={() => setSelectedSubCategory(subcat)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-all duration-200 ${
-                  selectedSubCategory === subcat
-                    ? "bg-lovely/80 text-creamey shadow-sm"
-                    : "bg-white/50 text-lovely/80 hover:bg-lovely/10 border border-lovely/20"
-                }`}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-all duration-200 ${selectedSubCategory === subcat
+                  ? "bg-lovely/80 text-creamey shadow-sm"
+                  : "bg-white/50 text-lovely/80 hover:bg-lovely/10 border border-lovely/20"
+                  }`}
               >
                 {translateShoppingBestieTerm(subcat, locale)}
               </button>
@@ -1428,23 +1421,22 @@ export default function ShoppingBestieTab({
             <button
               key={opt}
               onClick={() => setSortBy(opt)}
-              className={`px-3 py-1 rounded-full border transition-all ${
-                sortBy === opt
-                  ? "border-lovely text-lovely bg-lovely/10"
-                  : "border-lovely/20 hover:border-lovely/40"
-              }`}
+              className={`px-3 py-1 rounded-full border transition-all ${sortBy === opt
+                ? "border-lovely text-lovely bg-lovely/10"
+                : "border-lovely/20 hover:border-lovely/40"
+                }`}
             >
               {opt === "default"
                 ? locale === "ar"
                   ? "المحلات المميّزة"
                   : "Featured"
                 : opt === "rating"
-                ? locale === "ar"
-                  ? "التقييم"
-                  : "Rating"
-                : locale === "ar"
-                ? "الزيارات"
-                : "Visits"}
+                  ? locale === "ar"
+                    ? "التقييم"
+                    : "Rating"
+                  : locale === "ar"
+                    ? "الزيارات"
+                    : "Visits"}
             </button>
           ))}
         </div>
@@ -1498,19 +1490,82 @@ export default function ShoppingBestieTab({
               ? `عندك ${filteredBrands.length} براند تكتشفيهم${selectedCategory !== "All" ? ` في قسم ${translateShoppingBestieTerm(selectedCategory, locale)}` : ""}`
               : `Showing ${filteredBrands.length} brand${filteredBrands.length !== 1 ? "s" : ""}${selectedCategory !== "All" ? ` in ${selectedCategory}` : ""}`}
           </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-            {filteredBrands.map((brand) => (
-              <BrandCard
-                key={brand._id}
-                brand={brand}
-                isSubscribed={isSubscribed}
-                userHasRated={ratedBrands.has(brand._id)}
-                onLinkClick={handleLinkClick}
-                onSubmitFeedback={handleSubmitFeedback}
-                onBrandUpdate={handleBrandUpdate}
-              />
-            ))}
-          </div>
+          {(() => {
+            const FREE_PREVIEW_COUNT = 3;
+            const visibleBrands = isSubscribed
+              ? filteredBrands
+              : filteredBrands.slice(0, FREE_PREVIEW_COUNT);
+            const lockedCount = isSubscribed
+              ? 0
+              : Math.max(0, filteredBrands.length - FREE_PREVIEW_COUNT);
+            const blurredPreviewBrands = isSubscribed
+              ? []
+              : filteredBrands.slice(FREE_PREVIEW_COUNT, FREE_PREVIEW_COUNT + 3);
+
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {visibleBrands.map((brand) => (
+                    <BrandCard
+                      key={brand._id}
+                      brand={brand}
+                      isSubscribed={isSubscribed}
+                      userHasRated={ratedBrands.has(brand._id)}
+                      onLinkClick={handleLinkClick}
+                      onSubmitFeedback={handleSubmitFeedback}
+                      onBrandUpdate={handleBrandUpdate}
+                    />
+                  ))}
+                </div>
+
+                {!isSubscribed && lockedCount > 0 && (
+                  <div className="relative overflow-hidden rounded-2xl border-2 border-lovely/30 bg-creamey/60 p-4">
+                    {/* Blurred teaser cards behind the overlay */}
+                    <div
+                      className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 blur-sm opacity-50 pointer-events-none select-none"
+                      aria-hidden="true"
+                    >
+                      {blurredPreviewBrands.map((brand) => (
+                        <BrandCard
+                          key={brand._id}
+                          brand={brand}
+                          isSubscribed={false}
+                          userHasRated={false}
+                          onLinkClick={handleLinkClick}
+                          onSubmitFeedback={handleSubmitFeedback}
+                          onBrandUpdate={handleBrandUpdate}
+                        />
+                      ))}
+                    </div>
+
+                    {/* Unlock CTA Overlay */}
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-creamey/75 backdrop-blur-[2px] p-4">
+                      <div className="max-w-md w-full rounded-2xl border-2 border-lovely bg-creamey p-6 text-center shadow-xl space-y-3">
+                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lovely/15 text-lovely">
+                          <Lock className="h-6 w-6" />
+                        </div>
+                        <h3 className={`${thirdFont.className} text-xl font-bold text-lovely`}>
+                          {locale === "ar"
+                            ? `افتحي +${lockedCount} براند تاني في Shopping Bestie`
+                            : `Unlock ${lockedCount} More Curated Brands`}
+                        </h3>
+                        <p className="text-sm text-lovely/85 leading-relaxed">
+                          {locale === "ar"
+                            ? "اشتركي في الباقة الكاملة عشان تشوفي كل البراندات الموثوقة، التقييمات الحقيقية من العرايس، واللينكات المباشرة."
+                            : "Subscribe to the Full Wifey Experience to unlock the complete directory of vetted bridal brands, real bride reviews, and direct links."}
+                        </p>
+                        <Link href="/package/GehazBestiePlanner" className="inline-block pt-1">
+                          <Button className="rounded-full bg-lovely text-creamey hover:bg-lovely/90 px-6 py-2.5 font-bold shadow-md">
+                            {locale === "ar" ? "اشتركي الآن وافتحي الكل 💕" : "Subscribe to Unlock All 💕"}
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </>
       )}
 

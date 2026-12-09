@@ -80,6 +80,8 @@ const AccountPage = () => {
   const [isPartnersFree, setIsPartnersFree] = useState(false);
   const [isFavoritesFree, setIsFavoritesFree] = useState(false);
   const [isInspoFree, setIsInspoFree] = useState(false);
+  const [isShoppingBestieFree, setIsShoppingBestieFree] = useState(false);
+  const [shoppingBestieRequiredPackages, setShoppingBestieRequiredPackages] = useState<string[]>([]);
 
   useEffect(() => {
     fetch("/api/account-features")
@@ -97,6 +99,15 @@ const AccountPage = () => {
           const iConfig = data.data.find((f: any) => f.featureKey === "inspo");
           if (iConfig?.accessType === "free") {
             setIsInspoFree(true);
+          }
+          const sbConfig = data.data.find((f: any) => f.featureKey === "shopping-bestie");
+          if (sbConfig) {
+            setIsShoppingBestieFree(sbConfig.accessType === "free");
+            setShoppingBestieRequiredPackages(
+              Array.isArray(sbConfig.requiredPackages)
+                ? sbConfig.requiredPackages.map((p: any) => String(p?._id || p))
+                : []
+            );
           }
         }
       })
@@ -2038,11 +2049,50 @@ const AccountPage = () => {
           </div>
         )}
 
-        {activeTab === "shopping-bestie" && (
-          <div>
-            <ShoppingBestieTab isSubscribed={user.isSubscribed} />
-          </div>
-        )}
+        {activeTab === "shopping-bestie" && (() => {
+          const now = Date.now();
+          const hasValidMainSub =
+            Boolean(user.isSubscribed) &&
+            (!user.subscriptionExpiryDate ||
+              new Date(user.subscriptionExpiryDate).getTime() > now);
+          const hasValidWeddingSub = Boolean(
+            user.weddingPlanningBestie && user.weddingPlanningBestie.isSubscribed
+          );
+
+          const activeUserPackageIds: string[] = [];
+          if (hasValidMainSub && user.subscription?.packageId) {
+            activeUserPackageIds.push(String(user.subscription.packageId));
+          }
+          if (hasValidWeddingSub) {
+            activeUserPackageIds.push("6965e63c6df4503dda02c12b");
+          }
+          if (
+            subscriptionDoc?.subscribed &&
+            (!subscriptionDoc.expiryDate ||
+              new Date(subscriptionDoc.expiryDate).getTime() > now)
+          ) {
+            const docPkgId = String(
+              subscriptionDoc.packageID?._id || subscriptionDoc.packageID || ""
+            );
+            if (docPkgId) activeUserPackageIds.push(docPkgId);
+          }
+
+          const hasRequiredPackage =
+            shoppingBestieRequiredPackages.length > 0
+              ? shoppingBestieRequiredPackages.some((reqId) =>
+                  activeUserPackageIds.includes(reqId)
+                )
+              : hasValidMainSub || hasValidWeddingSub;
+
+          const canAccessShoppingBestie =
+            isShoppingBestieFree || hasRequiredPackage;
+
+          return (
+            <div>
+              <ShoppingBestieTab isSubscribed={canAccessShoppingBestie} />
+            </div>
+          );
+        })()}
 
         {activeTab === "wedding-planning-bestie" && (
           <div>
