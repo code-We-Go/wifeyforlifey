@@ -62,6 +62,7 @@ import {
 } from "@/utils/accountFeatureAccess";
 import InvitationsTab from "./invitations/InvitationsTab";
 import WeddingBestieTab from "./wedding-bestie/WeddingBestieTab";
+import PaymentsHistoryTab from "./orders/PaymentsHistoryTab";
 import { generateDeviceFingerprint } from "@/utils/fingerprint";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -80,7 +81,8 @@ const AccountPage = () => {
   const router = useRouter();
   const { wishList, setWishList } = useContext(wishListContext);
   const searchParams = useSearchParams();
-  const defaultTab = searchParams.get("tab") || "partners";
+  const rawTab = searchParams.get("tab") || "partners";
+  const defaultTab = rawTab === "orders" ? "payments" : rawTab;
 
   const [accountFeaturesMap, setAccountFeaturesMap] = useState<
     Record<string, AccountFeatureConfig>
@@ -106,6 +108,7 @@ const AccountPage = () => {
     }
   }, []);
   const [orders, setOrders] = useState<IOrder[]>([]);
+  const [paymentsCount, setPaymentsCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [isDataLoading, setIsDataLoading] = useState(true);
   const [editingInfo, setEditingInfo] = useState(false);
@@ -890,7 +893,7 @@ const AccountPage = () => {
     imgUrl: session.user.image,
     loyaltyPoints: loyaltyPoints,
     wishlistItems: wishList.length,
-    orders: orders.length,
+    orders: paymentsCount !== null ? paymentsCount : orders.length,
   };
 
   const stats = [
@@ -928,7 +931,7 @@ const AccountPage = () => {
     { id: "info", label: t("tabInfo"), icon: UserCircle },
     { id: "invitations", label: t("tabInvitations"), icon: UserPlus },
     { id: "wishlist", label: t("tabWishlist"), icon: Heart },
-    { id: "orders", label: t("tabOrders"), icon: ShoppingBag },
+    { id: "payments", label: t("tabOrders"), icon: ShoppingBag },
   ];
 
   return (
@@ -1483,95 +1486,8 @@ const AccountPage = () => {
           </div>
         )}
 
-        {activeTab === "orders" && (
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-lovely">
-                {t("recentOrdersTitle")}
-              </h2>
-            </div>
-
-            {loading ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="animate-pulse">
-                    <div className="h-20 bg-gray-200 rounded-lg"></div>
-                  </div>
-                ))}
-              </div>
-            ) : orders.length === 0 ? (
-              <div className="text-center py-8">
-                <ShoppingBag className="h-12 w-12 text-lovely mx-auto mb-4" />
-                <p className="text-lovely">{t("noOrders")}</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {orders.slice(0, 3).map((order) => (
-                  <div
-                    key={order._id}
-                    className="bg-lovely text-creamey rounded-lg shadow overflow-hidden"
-                  >
-                    <div className="border-b px-4 py-5 text-creamey sm:px-6">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                        <div className="flex items-center text-creamey space-x-3 rtl:space-x-reverse min-w-0">
-                          {getStatusIcon(order.status || "pending")}
-                          <h3 className="text-lg font-medium leading-6 truncate">
-                            {t("orderNumber", { id: order._id })}
-                          </h3>
-                        </div>
-                        <div className="flex items-center space-x-4 rtl:space-x-reverse flex-shrink-0">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusColor(
-                              order.status || "pending"
-                            )}`}
-                          >
-                            {order.status
-                              ? order.status.charAt(0).toUpperCase() +
-                              order.status.slice(1)
-                              : "Pending"}
-                          </span>
-                          <span className="text-sm text-creamey">
-                            {new Date(
-                              order.createdAt || ""
-                            ).toLocaleDateString()}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="px-4 py-5 sm:px-6">
-                      <div className="flex justify-between items-center">
-                        <div className="text-sm text-creamey">
-                          <span className="font-medium">{t("total")}</span>{" "}
-                          {order.total} {t("currency")}
-                        </div>
-                        <Button
-                          className="bg-creamey text-lovely hover:bg-everGreen hover:text-creamey duration-300 transition"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedOrder(order);
-                            setModalStatus(order.status || "pending");
-                            setModalPayment(order.payment || "pending");
-                            setDetailsModal(true);
-                          }}
-                        >
-                          {t("viewDetails")}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                <Button
-                  className="bg-lovely text-creamey rounded-2xl hover:border hover:border-lovely hover:bg-creamey hover:text-lovely"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowAllOrders(!showAllOrders)}
-                >
-                  {showAllOrders ? t("hideAll") : t("seeAll")}
-                </Button>
-              </div>
-            )}
-          </div>
+        {(activeTab === "payments" || activeTab === "orders") && (
+          <PaymentsHistoryTab onCountLoaded={setPaymentsCount} />
         )}
 
         {activeTab === "wishlist" && (
