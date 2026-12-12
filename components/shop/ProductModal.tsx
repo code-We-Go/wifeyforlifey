@@ -154,30 +154,34 @@ export default function ProductModal() {
             </div>
 
             {/* Variants Selection */}
-            <div className="space-y-4">
-              {selectedVariant && (
-                <div>
-                  <h3 className="text-sm font-medium mb-2">
-                    {selectedVariant.attributeName}
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedVariant.attributes.map((attr, index) => (
-                      <Button
-                        key={index}
-                        variant={
-                          selectedAttribute === attr ? "default" : "outline"
-                        }
-                        onClick={() => handleAttributeChange(attr)}
-                        className="rounded-full bg-pinkey text-lovely hover:bg-lovely/90 hover:text-creamey"
-                        disabled={attr.stock <= 0}
-                      >
-                        {attr.name}
-                      </Button>
-                    ))}
+            {selectedVariant &&
+              selectedVariant.attributes &&
+              selectedVariant.attributes.length > 1 && (
+                <div className="space-y-4">
+                  <div>
+                    {selectedVariant.attributeName && (
+                      <h3 className="text-sm font-medium mb-2">
+                        {selectedVariant.attributeName}
+                      </h3>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {selectedVariant.attributes.map((attr, index) => (
+                        <Button
+                          key={index}
+                          variant={
+                            selectedAttribute === attr ? "default" : "outline"
+                          }
+                          onClick={() => handleAttributeChange(attr)}
+                          className="rounded-full bg-pinkey text-lovely hover:bg-lovely/90 hover:text-creamey"
+                          disabled={attr.stock <= 0}
+                        >
+                          {attr.name}
+                        </Button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
-            </div>
 
             {/* Quantity Selection */}
             <div>

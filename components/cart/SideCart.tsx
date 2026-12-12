@@ -109,9 +109,21 @@ export default function SideCart() {
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
-                        <p className="text-sm text-lovely/60 mb-2">
-                          {item.variant.name} {item.attributes.name && `• ${item.attributes.name}`}
-                        </p>
+                        {(() => {
+                          const vName =
+                            item.variant?.name && item.variant.name !== "Default"
+                              ? item.variant.name
+                              : "";
+                          const aName =
+                            item.attributes?.name &&
+                            item.attributes.name !== "Standard"
+                              ? item.attributes.name
+                              : "";
+                          const label = [vName, aName].filter(Boolean).join(" • ");
+                          return label ? (
+                            <p className="text-sm text-lovely/60 mb-2">{label}</p>
+                          ) : null;
+                        })()}
                         <div className="flex justify-between items-center mt-auto">
                           <div className="flex items-center bg-pinkey rounded-full px-2 py-1">
                             <button
