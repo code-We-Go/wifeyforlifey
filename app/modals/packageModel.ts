@@ -133,6 +133,24 @@ const PackageSchema = new Schema<Ipackage>(
             enum: ["new", "renew", "upgrade"],
             default: ["new"],
           },
+          // NEW (additive): pick the deducted attribute from the customer's choice.
+          // "fixed"   -> always deduct variantName/attributeName above (legacy behaviour)
+          // "edition" -> deduct the attribute mapped to the order's edition toggle (ar/en)
+          variantSource: {
+            type: String,
+            enum: ["fixed", "edition"],
+            default: "fixed",
+          },
+          optionMap: {
+            type: [
+              {
+                value: { type: String, required: true }, // e.g. "ar" | "en"
+                variantName: { type: String, required: false },
+                attributeName: { type: String, required: true },
+              },
+            ],
+            default: [],
+          },
         },
       ],
       default: [],
