@@ -61,14 +61,14 @@ function drawSnowCrystal(
     }
   };
 
-  // Soft icy-blush outer stroke so crystals stay crisp on light cream backgrounds
-  ctx.strokeStyle = `rgba(175, 195, 220, ${opacity * 0.38})`;
-  ctx.lineWidth = Math.max(1.6, size * 0.22);
+  // Soft brand-red outer halo so crystals stand out cleanly on creamey backgrounds
+  ctx.strokeStyle = `rgba(211, 35, 51, ${opacity * 0.24})`;
+  ctx.lineWidth = Math.max(1.8, size * 0.24);
   drawArms();
 
-  // Crisp white frost core
-  ctx.strokeStyle = `rgba(255, 255, 255, ${opacity})`;
-  ctx.lineWidth = Math.max(0.9, size * 0.12);
+  // Reddish-rose crystal core matching the `lovely` brand palette
+  ctx.strokeStyle = `rgba(211, 45, 62, ${opacity * 0.78})`;
+  ctx.lineWidth = Math.max(1, size * 0.13);
   drawArms();
 
   ctx.restore();
