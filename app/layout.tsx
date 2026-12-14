@@ -21,6 +21,7 @@ import ArabicAnnouncementModal from "@/components/ArabicAnnouncementModal";
 import AppliancesWebinarGlobalPopup from "@/components/shared/AppliancesWebinarGlobalPopup";
 import OnboardingModal from "@/components/auth/OnboardingModal";
 import SideCart from "@/components/cart/SideCart";
+import SnowfallOverlay from "@/components/shared/SnowfallOverlay";
 import { GoogleTagManager } from "@next/third-parties/google";
 import GlobalThemeWrapper from "./GlobalThemeWrapper";
 import { NextIntlClientProvider } from "next-intl";
@@ -113,6 +114,7 @@ export default async function RootLayout({
                     <AnnouncementProvider>
                       <ModalProvider>
                         <GlobalThemeWrapper>
+                          <SnowfallOverlay />
                           <div className="relative flex min-h-screen flex-col">
                             <ConditionalAnnouncmentBar />
                             <Header />
