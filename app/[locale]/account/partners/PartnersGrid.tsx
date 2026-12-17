@@ -145,21 +145,22 @@ export default function PartnersGrid({
       // Check package-level partner access
       const pkg = sub?.packageID; // populated package object
       if (pkg) {
-        if (pkg.accessAllPartners) {
-          return true;
-        }
         const pkgPartners = Array.isArray(pkg.packagePartners)
           ? pkg.packagePartners
           : [];
-        if (
-          pkgPartners.some(
-            (id: any) => String(extractId(id)) === String(partnerId)
-          )
-        ) {
-          return true;
+        // If specific partners are selected on this package, only those selected partners are unlocked
+        if (pkgPartners.length > 0) {
+          if (
+            pkgPartners.some(
+              (id: any) => String(extractId(id)) === String(partnerId)
+            )
+          ) {
+            return true;
+          }
+          continue;
         }
-        // If dashboard explicitly authorized this package via requiredPackages and package has no subset list
-        if (requiredPackages.length > 0 && pkgPartners.length === 0) {
+        // When no specific subset is selected on the package, allow all if accessAllPartners or authorized via requiredPackages
+        if (pkg.accessAllPartners || requiredPackages.length > 0) {
           return true;
         }
       }
@@ -168,23 +169,26 @@ export default function PartnersGrid({
   };
 
   const getRequiredPackages = (partnerId: string) => {
-    if (requiredPackages.length > 0) {
-      const configured = allPackages.filter((pkg) =>
-        requiredPackages.includes(String(pkg._id))
-      );
-      if (configured.length > 0) return configured;
-    }
-    return allPackages.filter((pkg) => {
+    const matchesPartner = (pkg: any) => {
       const pkgPartners = Array.isArray(pkg.packagePartners)
         ? pkg.packagePartners
         : [];
-      return (
-        pkg.accessAllPartners ||
-        pkgPartners.some(
+      if (pkgPartners.length > 0) {
+        return pkgPartners.some(
           (id: any) => String(extractId(id)) === String(partnerId)
-        )
+        );
+      }
+      return Boolean(pkg.accessAllPartners);
+    };
+
+    if (requiredPackages.length > 0) {
+      const configured = allPackages.filter(
+        (pkg) =>
+          requiredPackages.includes(String(pkg._id)) && matchesPartner(pkg)
       );
-    });
+      if (configured.length > 0) return configured;
+    }
+    return allPackages.filter(matchesPartner);
   };
 
     const hasMiniPackage = useMemo(() => {

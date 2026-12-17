@@ -501,7 +501,7 @@ export async function expandRequirements(params: {
     }
   }
 
-  // 2. Expand Package inventoryComponents (BOM)
+  // 2. Expand Package Linked Products (inventoryComponents)
   if (params.packageId && mongoose.Types.ObjectId.isValid(params.packageId)) {
     const pkg: any = await packageModel.findById(params.packageId).lean();
     const components = Array.isArray(pkg?.inventoryComponents)
@@ -558,10 +558,6 @@ export async function expandRequirements(params: {
           const targetProduct = compMap.get(cid);
           if (!targetProduct) continue;
 
-          // ── Edition mapping ──────────────────────────────────────────────
-          // If this BOM line follows the customer's edition toggle, pick the
-          // mapped attribute (e.g. ar -> "Arabic", en -> "English").
-          // Falls back to the fixed variantName/attributeName if no mapping matches.
           let targetVariantName: string | undefined = comp.variantName;
           let targetAttributeName: string | undefined = comp.attributeName;
           if (comp.variantSource === "edition" && Array.isArray(comp.optionMap)) {
@@ -1037,18 +1033,14 @@ export async function deductInventoryForSubscription(
     (claimedSub.packageID as any)?._id?.toString() ||
     claimedSub.packageID?.toString();
 
-  const requirements = await expandRequirements({
+  // Always expand standalone cart items
+  const cartRequirements = await expandRequirements({
     cart: claimedSub.cart || [],
-    packageId: packageIdStr,
-    packageQuantity: 1,
-    edition: claimedSub.edition,
-    isGift: claimedSub.isGift,
-    giftCardName: claimedSub.giftCardName,
-    isOutlet: claimedSub.isOutlet,
-    process: claimedSub.process || "new",
   });
 
-  // Resolve order-level fulfillment items (applies to new subscriptions only, or manually set)
+  // Resolve package linked products + order-level fulfillment items
+  // If admin already manually edited fulfillmentItems on this subscription,
+  // use those verbatim as the single source of truth (no duplicate package deduction).
   let fulfillmentItems: ResolvedFulfillmentItem[] = [];
   if (
     claimedSub.fulfillmentItemsManuallySet &&
@@ -1065,16 +1057,45 @@ export async function deductInventoryForSubscription(
       quantity: Math.max(1, Math.floor(Number(fi.quantity) || 1)),
     }));
   } else {
-    fulfillmentItems = await resolveOrderFulfillmentItems({
-      sourceType: "subscription",
-      process: claimedSub.process || "new",
-      cart: claimedSub.cart || [],
-      packageId: packageIdStr,
-      edition: claimedSub.edition,
-      isGift: claimedSub.isGift,
-      giftCardName: claimedSub.giftCardName,
-      isOutlet: claimedSub.isOutlet,
-    });
+    const [pkgRequirements, ruleItems] = await Promise.all([
+      packageIdStr
+        ? expandRequirements({
+            packageId: packageIdStr,
+            packageQuantity: 1,
+            edition: claimedSub.edition,
+            isGift: claimedSub.isGift,
+            giftCardName: claimedSub.giftCardName,
+            isOutlet: claimedSub.isOutlet,
+            process: claimedSub.process || "new",
+          })
+        : Promise.resolve([]),
+      resolveOrderFulfillmentItems({
+        sourceType: "subscription",
+        process: claimedSub.process || "new",
+        cart: claimedSub.cart || [],
+        packageId: packageIdStr,
+        edition: claimedSub.edition,
+        isGift: claimedSub.isGift,
+        giftCardName: claimedSub.giftCardName,
+        isOutlet: claimedSub.isOutlet,
+      }),
+    ]);
+
+    const pkgFulfillmentItems: ResolvedFulfillmentItem[] = pkgRequirements.map(
+      (req) => ({
+        slotId: `pkg_${packageIdStr}_${req.productId}`,
+        slotName: "Package",
+        productId: req.productId,
+        productTitle: req.productTitle,
+        itemType: req.itemType || "product",
+        variantName: req.variantName,
+        attributeName: req.attributeName,
+        quantity: req.quantity,
+      })
+    );
+
+    fulfillmentItems = [...pkgFulfillmentItems, ...ruleItems];
+
     if (fulfillmentItems.length > 0) {
       await subscriptionsModel.updateOne(
         { _id: claimedSub._id },
@@ -1098,7 +1119,11 @@ export async function deductInventoryForSubscription(
   const fulfillmentAgg = new Map<string, StockRequirement>();
   for (const fi of fulfillmentItems) {
     if (!fi.productId || !fi.attributeName) continue;
-    const key = `${fi.productId}::${fi.variantName}::${fi.attributeName}`;
+    const isPkgItem = String(fi.slotId || "").startsWith("pkg_");
+    const movType: InventoryMovementType = isPkgItem
+      ? "package_sale"
+      : "order_fulfillment";
+    const key = `${fi.productId}::${fi.variantName}::${fi.attributeName}::${movType}`;
     const existing = fulfillmentAgg.get(key);
     if (existing) {
       existing.quantity += fi.quantity;
@@ -1110,12 +1135,12 @@ export async function deductInventoryForSubscription(
         variantName: fi.variantName,
         attributeName: fi.attributeName,
         quantity: fi.quantity,
-        type: "order_fulfillment",
+        type: movType,
         packageId: packageIdStr,
       });
     }
   }
-  const allRequirements = [...requirements, ...Array.from(fulfillmentAgg.values())];
+  const allRequirements = [...cartRequirements, ...Array.from(fulfillmentAgg.values())];
 
   const alerts: TriggeredAlert[] = [];
   for (const req of allRequirements) {

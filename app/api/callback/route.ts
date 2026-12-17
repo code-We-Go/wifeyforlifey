@@ -482,6 +482,13 @@ async function handleSubscription(
       bostaZoneName: paymentOp.bostaZoneName,
       bostaDistrict: paymentOp.bostaDistrict,
       bostaDistrictName: paymentOp.bostaDistrictName,
+      // Preserve any admin fulfillment edits made while payment was pending
+      ...(paymentOp.fulfillmentItemsManuallySet
+        ? {
+            fulfillmentItems: paymentOp.fulfillmentItems || [],
+            fulfillmentItemsManuallySet: true,
+          }
+        : {}),
     };
 
     // For NEW subscriptions only: pull the package cost and store it on the record

@@ -231,20 +231,22 @@ const InspoTab = ({ isFree, requiredPackages = [] }: InspoTabProps) => {
       // Check package-level inspo access
       const pkg = sub?.packageID; // populated package object
       if (pkg) {
-        if (pkg.accessAllInspos) {
-          return true;
-        }
         const pkgInspos = Array.isArray(pkg.packageInspos)
           ? pkg.packageInspos
           : [];
-        if (
-          pkgInspos.some(
-            (id: any) => String(extractId(id)) === String(boardId)
-          )
-        ) {
-          return true;
+        // If specific inspos are selected on this package, only those selected inspos are unlocked
+        if (pkgInspos.length > 0) {
+          if (
+            pkgInspos.some(
+              (id: any) => String(extractId(id)) === String(boardId)
+            )
+          ) {
+            return true;
+          }
+          continue;
         }
-        if (requiredPackages.length > 0 && pkgInspos.length === 0) {
+        // When no specific subset is selected on the package, allow all if accessAllInspos or authorized via requiredPackages
+        if (pkg.accessAllInspos || requiredPackages.length > 0) {
           return true;
         }
       }
@@ -253,23 +255,26 @@ const InspoTab = ({ isFree, requiredPackages = [] }: InspoTabProps) => {
   };
 
   const getRequiredPackages = (boardId: string) => {
-    if (requiredPackages.length > 0) {
-      const configured = allPackages.filter((pkg) =>
-        requiredPackages.includes(String(pkg._id))
-      );
-      if (configured.length > 0) return configured;
-    }
-    return allPackages.filter((pkg) => {
+    const matchesBoard = (pkg: any) => {
       const pkgInspos = Array.isArray(pkg.packageInspos)
         ? pkg.packageInspos
         : [];
-      return (
-        pkg.accessAllInspos ||
-        pkgInspos.some(
+      if (pkgInspos.length > 0) {
+        return pkgInspos.some(
           (id: any) => String(extractId(id)) === String(boardId)
-        )
+        );
+      }
+      return Boolean(pkg.accessAllInspos);
+    };
+
+    if (requiredPackages.length > 0) {
+      const configured = allPackages.filter(
+        (pkg) =>
+          requiredPackages.includes(String(pkg._id)) && matchesBoard(pkg)
       );
-    });
+      if (configured.length > 0) return configured;
+    }
+    return allPackages.filter(matchesBoard);
   };
 
   const handleLockedSectionClick = (boardId: string) => {
@@ -859,8 +864,8 @@ const InspoTab = ({ isFree, requiredPackages = [] }: InspoTabProps) => {
                       ? isAr
                         ? `هذا القسم متاح لمشتركات ${pkgs.map(getPkgDisplayName).join(" أو ")}. اشتركي الآن عشان تشوفي كل البوردات والأفكار الكاملة.`
                         : `This sub-board is exclusive to ${pkgs
-                            .map(getPkgDisplayName)
-                            .join(" or ")} subscribers. Subscribe now to unlock all inspiration pins.`
+                          .map(getPkgDisplayName)
+                          .join(" or ")} subscribers. Subscribe now to unlock all inspiration pins.`
                       : isAr
                         ? "اشتركي في إحدى الباقات الكاملة عشان تشوفي كل بوردات الأفكار والإنسبو."
                         : "Subscribe to unlock all curated inspiration boards and pins."}
