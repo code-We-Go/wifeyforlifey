@@ -16,6 +16,51 @@ export interface InventorySettings {
   autoRestockOnReturn: boolean;
 }
 
+export interface FulfillmentItemRef {
+  productId: string;
+  variantName?: string;
+  attributeName?: string;
+  quantity: number;
+}
+
+export interface OrderFulfillmentRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  conditions: {
+    packageIds?: string[];
+    productIds?: string[];
+    minTotalCartQty?: number;
+    edition?: "all" | "ar" | "en";
+    onlyWhenGift?: boolean;
+    outletMode?: "all" | "outlet_only" | "standard_only";
+  };
+  action: "replace" | "add" | "skip";
+  item?: FulfillmentItemRef;
+  quantityMode?: "fixed" | "per_matching_qty";
+}
+
+export interface OrderFulfillmentSlot {
+  id: string;
+  name: string;
+  enabled: boolean;
+  appliesToOrders: boolean;
+  appliesToNewSubscriptions: boolean;
+  defaultItem: FulfillmentItemRef | null;
+  rules: OrderFulfillmentRule[];
+}
+
+export interface ResolvedFulfillmentItem {
+  slotId?: string;
+  slotName?: string;
+  productId: string;
+  productTitle: string;
+  itemType: string;
+  variantName: string;
+  attributeName: string;
+  quantity: number;
+}
+
 export interface StockRequirement {
   productId: string;
   productTitle: string;
@@ -86,6 +131,223 @@ export async function getInventorySettings(): Promise<InventorySettings> {
     console.error("[InventoryService] Failed to load settings:", err);
     return DEFAULT_SETTINGS;
   }
+}
+
+export async function getOrderFulfillmentRules(): Promise<OrderFulfillmentSlot[]> {
+  try {
+    const doc = await settingsModel
+      .findOne({ key: "inventory_order_rules" })
+      .lean<{ value?: { slots?: OrderFulfillmentSlot[] } }>();
+    const slots = doc?.value?.slots;
+    return Array.isArray(slots) ? slots : [];
+  } catch (err) {
+    console.error("[InventoryService] Failed to load order fulfillment rules:", err);
+    return [];
+  }
+}
+
+/**
+ * Evaluate configured order-level fulfillment slots (e.g. Box, Thank You Card)
+ * against a shop order or new subscription context.
+ */
+export async function resolveOrderFulfillmentItems(params: {
+  sourceType: "order" | "subscription";
+  process?: "new" | "renew" | "upgrade" | string;
+  cart?: any[];
+  packageId?: string;
+  edition?: "ar" | "en" | string;
+  isGift?: boolean;
+  giftCardName?: string;
+  isOutlet?: boolean;
+}): Promise<ResolvedFulfillmentItem[]> {
+  // Never apply order-level fulfillment items on subscription renewals or upgrades
+  if (params.sourceType === "subscription") {
+    const effectiveProcess = params.process || "new";
+    if (effectiveProcess !== "new") {
+      return [];
+    }
+  }
+
+  const slots = await getOrderFulfillmentRules();
+  if (!slots.length) return [];
+
+  const cart = Array.isArray(params.cart) ? params.cart : [];
+  const totalCartQty = cart.reduce(
+    (sum, item) => sum + Math.max(1, Number(item?.quantity) || 1),
+    0
+  );
+  const cartProductQtyMap = new Map<string, number>();
+  for (const item of cart) {
+    const pid = item?.productId?.toString();
+    if (!pid) continue;
+    cartProductQtyMap.set(
+      pid,
+      (cartProductQtyMap.get(pid) || 0) + Math.max(1, Number(item?.quantity) || 1)
+    );
+  }
+
+  const effectivePackageId = params.packageId ? String(params.packageId) : "";
+  const effectiveEdition = params.edition === "ar" ? "ar" : "en";
+  const effectiveGift = Boolean(params.isGift || params.giftCardName);
+  const effectiveOutlet = Boolean(params.isOutlet);
+
+  interface RawSlotPick {
+    slotId: string;
+    slotName: string;
+    item: FulfillmentItemRef;
+  }
+
+  const rawPicks: RawSlotPick[] = [];
+
+  for (const slot of slots) {
+    if (!slot || slot.enabled === false) continue;
+    if (params.sourceType === "order" && slot.appliesToOrders === false) continue;
+    if (
+      params.sourceType === "subscription" &&
+      slot.appliesToNewSubscriptions === false
+    ) {
+      continue;
+    }
+
+    let baseItem: FulfillmentItemRef | null = slot.defaultItem
+      ? {
+        ...slot.defaultItem,
+        quantity: Math.max(1, Math.floor(Number(slot.defaultItem.quantity) || 1)),
+      }
+      : null;
+    let baseOverridden = false;
+    const extraItems: FulfillmentItemRef[] = [];
+
+    const rules = Array.isArray(slot.rules) ? slot.rules : [];
+    for (const rule of rules) {
+      if (!rule || rule.enabled === false) continue;
+      const cond = rule.conditions || {};
+
+      let matchedQty = 0;
+
+      // 1. Package condition
+      const pkgIds = Array.isArray(cond.packageIds)
+        ? cond.packageIds.filter(Boolean).map(String)
+        : [];
+      if (pkgIds.length > 0) {
+        if (!effectivePackageId || !pkgIds.includes(effectivePackageId)) {
+          continue;
+        }
+        matchedQty = Math.max(matchedQty, 1);
+      }
+
+      // 2. Product condition
+      const prodIds = Array.isArray(cond.productIds)
+        ? cond.productIds.filter(Boolean).map(String)
+        : [];
+      if (prodIds.length > 0) {
+        let sumMatchedProducts = 0;
+        for (const pid of prodIds) {
+          sumMatchedProducts += cartProductQtyMap.get(pid) || 0;
+        }
+        if (sumMatchedProducts <= 0) {
+          continue;
+        }
+        matchedQty = sumMatchedProducts;
+      }
+
+      // 3. Min total cart qty condition
+      if (
+        typeof cond.minTotalCartQty === "number" &&
+        cond.minTotalCartQty > 0 &&
+        totalCartQty < cond.minTotalCartQty
+      ) {
+        continue;
+      }
+
+      // 4. Edition condition
+      if (cond.edition && cond.edition !== "all") {
+        if (cond.edition !== effectiveEdition) continue;
+      }
+
+      // 5. Gift condition
+      if (cond.onlyWhenGift && !effectiveGift) {
+        continue;
+      }
+
+      // 6. Outlet condition
+      if (cond.outletMode === "outlet_only" && !effectiveOutlet) continue;
+      if (cond.outletMode === "standard_only" && effectiveOutlet) continue;
+
+      const multiplier =
+        rule.quantityMode === "per_matching_qty" ? Math.max(1, matchedQty || 1) : 1;
+
+      if (rule.action === "skip") {
+        if (!baseOverridden) {
+          baseItem = null;
+          baseOverridden = true;
+        }
+      } else if (rule.action === "replace" && rule.item?.productId) {
+        if (!baseOverridden) {
+          const qty =
+            Math.max(1, Math.floor(Number(rule.item.quantity) || 1)) * multiplier;
+          baseItem = { ...rule.item, quantity: qty };
+          baseOverridden = true;
+        }
+      } else if (rule.action === "add" && rule.item?.productId) {
+        const qty =
+          Math.max(1, Math.floor(Number(rule.item.quantity) || 1)) * multiplier;
+        extraItems.push({ ...rule.item, quantity: qty });
+      }
+    }
+
+    if (baseItem && baseItem.productId) {
+      rawPicks.push({ slotId: slot.id, slotName: slot.name, item: baseItem });
+    }
+    for (const extra of extraItems) {
+      rawPicks.push({ slotId: slot.id, slotName: slot.name, item: extra });
+    }
+  }
+
+  if (rawPicks.length === 0) return [];
+
+  const productIds = Array.from(
+    new Set(
+      rawPicks
+        .map((p) => p.item.productId?.toString())
+        .filter((id): id is string =>
+          Boolean(id && mongoose.Types.ObjectId.isValid(id))
+        )
+    )
+  );
+  if (productIds.length === 0) return [];
+
+  const dbProducts = await productsModel
+    .find({ _id: { $in: productIds } })
+    .lean();
+  const productMap = new Map<string, any>(
+    dbProducts.map((p: any) => [p._id.toString(), p])
+  );
+
+  const resolvedList: ResolvedFulfillmentItem[] = [];
+  for (const pick of rawPicks) {
+    const prod = productMap.get(pick.item.productId.toString());
+    if (!prod) continue;
+    const resolved = resolveVariantAndAttribute(
+      prod,
+      pick.item.variantName,
+      pick.item.attributeName
+    );
+    if (!resolved) continue;
+
+    resolvedList.push({
+      slotId: pick.slotId,
+      slotName: pick.slotName,
+      productId: prod._id.toString(),
+      productTitle: prod.title || "Item",
+      itemType: prod.itemType || "packaging",
+      variantName: resolved.variant.name || "",
+      attributeName: resolved.attribute.name,
+      quantity: Math.max(1, Math.floor(Number(pick.item.quantity) || 1)),
+    });
+  }
+
+  return resolvedList;
 }
 
 function resolveVariantAndAttribute(
@@ -239,7 +501,7 @@ export async function expandRequirements(params: {
     }
   }
 
-  // 2. Expand Package inventoryComponents (BOM)
+  // 2. Expand Package Linked Products (inventoryComponents)
   if (params.packageId && mongoose.Types.ObjectId.isValid(params.packageId)) {
     const pkg: any = await packageModel.findById(params.packageId).lean();
     const components = Array.isArray(pkg?.inventoryComponents)
@@ -296,10 +558,22 @@ export async function expandRequirements(params: {
           const targetProduct = compMap.get(cid);
           if (!targetProduct) continue;
 
+          let targetVariantName: string | undefined = comp.variantName;
+          let targetAttributeName: string | undefined = comp.attributeName;
+          if (comp.variantSource === "edition" && Array.isArray(comp.optionMap)) {
+            const mapped = comp.optionMap.find(
+              (m: any) => m?.value === effectiveEdition
+            );
+            if (mapped?.attributeName) {
+              targetVariantName = mapped.variantName ?? targetVariantName;
+              targetAttributeName = mapped.attributeName;
+            }
+          }
+
           const resolved = resolveVariantAndAttribute(
             targetProduct,
-            comp.variantName,
-            comp.attributeName
+            targetVariantName,
+            targetAttributeName
           );
           if (!resolved) continue;
 
@@ -649,8 +923,74 @@ export async function deductInventoryForOrder(
     cart: claimedOrder.cart || [],
   });
 
+  // Resolve order-level fulfillment items (or keep manually set ones)
+  let fulfillmentItems: ResolvedFulfillmentItem[] = [];
+  if (
+    claimedOrder.fulfillmentItemsManuallySet &&
+    Array.isArray(claimedOrder.fulfillmentItems)
+  ) {
+    fulfillmentItems = claimedOrder.fulfillmentItems.map((fi: any) => ({
+      slotId: fi.slotId,
+      slotName: fi.slotName,
+      productId: fi.productId?.toString(),
+      productTitle: fi.productTitle || "Item",
+      itemType: "packaging",
+      variantName: fi.variantName || "",
+      attributeName: fi.attributeName || "",
+      quantity: Math.max(1, Math.floor(Number(fi.quantity) || 1)),
+    }));
+  } else {
+    fulfillmentItems = await resolveOrderFulfillmentItems({
+      sourceType: "order",
+      cart: claimedOrder.cart || [],
+      edition: claimedOrder.edition,
+      isGift: claimedOrder.isGift,
+      giftCardName: claimedOrder.giftCardName,
+    });
+    if (fulfillmentItems.length > 0) {
+      await ordersModel.updateOne(
+        { _id: claimedOrder._id },
+        {
+          $set: {
+            fulfillmentItems: fulfillmentItems.map((fi) => ({
+              slotId: fi.slotId,
+              slotName: fi.slotName,
+              productId: new mongoose.Types.ObjectId(fi.productId),
+              productTitle: fi.productTitle,
+              variantName: fi.variantName,
+              attributeName: fi.attributeName,
+              quantity: fi.quantity,
+            })),
+          },
+        }
+      );
+    }
+  }
+
+  // Merge fulfillment items into requirements (aggregated by SKU)
+  const fulfillmentAgg = new Map<string, StockRequirement>();
+  for (const fi of fulfillmentItems) {
+    if (!fi.productId || !fi.attributeName) continue;
+    const key = `${fi.productId}::${fi.variantName}::${fi.attributeName}`;
+    const existing = fulfillmentAgg.get(key);
+    if (existing) {
+      existing.quantity += fi.quantity;
+    } else {
+      fulfillmentAgg.set(key, {
+        productId: fi.productId,
+        productTitle: fi.productTitle,
+        itemType: fi.itemType || "packaging",
+        variantName: fi.variantName,
+        attributeName: fi.attributeName,
+        quantity: fi.quantity,
+        type: "order_fulfillment",
+      });
+    }
+  }
+  const allRequirements = [...requirements, ...Array.from(fulfillmentAgg.values())];
+
   const alerts: TriggeredAlert[] = [];
-  for (const req of requirements) {
+  for (const req of allRequirements) {
     const alert = await applyAtomicDeduction(req, {
       sourceType: "order",
       sourceId: claimedOrder._id.toString(),
@@ -667,7 +1007,7 @@ export async function deductInventoryForOrder(
 
   return {
     skipped: false,
-    deductedCount: requirements.length,
+    deductedCount: allRequirements.length,
     alertsCount: alerts.length,
   };
 }
@@ -693,19 +1033,117 @@ export async function deductInventoryForSubscription(
     (claimedSub.packageID as any)?._id?.toString() ||
     claimedSub.packageID?.toString();
 
-  const requirements = await expandRequirements({
+  // Always expand standalone cart items
+  const cartRequirements = await expandRequirements({
     cart: claimedSub.cart || [],
-    packageId: packageIdStr,
-    packageQuantity: 1,
-    edition: claimedSub.edition,
-    isGift: claimedSub.isGift,
-    giftCardName: claimedSub.giftCardName,
-    isOutlet: claimedSub.isOutlet,
-    process: claimedSub.process || "new",
   });
 
+  // Resolve package linked products + order-level fulfillment items
+  // If admin already manually edited fulfillmentItems on this subscription,
+  // use those verbatim as the single source of truth (no duplicate package deduction).
+  let fulfillmentItems: ResolvedFulfillmentItem[] = [];
+  if (
+    claimedSub.fulfillmentItemsManuallySet &&
+    Array.isArray(claimedSub.fulfillmentItems)
+  ) {
+    fulfillmentItems = claimedSub.fulfillmentItems.map((fi: any) => ({
+      slotId: fi.slotId,
+      slotName: fi.slotName,
+      productId: fi.productId?.toString(),
+      productTitle: fi.productTitle || "Item",
+      itemType: "packaging",
+      variantName: fi.variantName || "",
+      attributeName: fi.attributeName || "",
+      quantity: Math.max(1, Math.floor(Number(fi.quantity) || 1)),
+    }));
+  } else {
+    const [pkgRequirements, ruleItems] = await Promise.all([
+      packageIdStr
+        ? expandRequirements({
+            packageId: packageIdStr,
+            packageQuantity: 1,
+            edition: claimedSub.edition,
+            isGift: claimedSub.isGift,
+            giftCardName: claimedSub.giftCardName,
+            isOutlet: claimedSub.isOutlet,
+            process: claimedSub.process || "new",
+          })
+        : Promise.resolve([]),
+      resolveOrderFulfillmentItems({
+        sourceType: "subscription",
+        process: claimedSub.process || "new",
+        cart: claimedSub.cart || [],
+        packageId: packageIdStr,
+        edition: claimedSub.edition,
+        isGift: claimedSub.isGift,
+        giftCardName: claimedSub.giftCardName,
+        isOutlet: claimedSub.isOutlet,
+      }),
+    ]);
+
+    const pkgFulfillmentItems: ResolvedFulfillmentItem[] = pkgRequirements.map(
+      (req) => ({
+        slotId: `pkg_${packageIdStr}_${req.productId}`,
+        slotName: "Package",
+        productId: req.productId,
+        productTitle: req.productTitle,
+        itemType: req.itemType || "product",
+        variantName: req.variantName,
+        attributeName: req.attributeName,
+        quantity: req.quantity,
+      })
+    );
+
+    fulfillmentItems = [...pkgFulfillmentItems, ...ruleItems];
+
+    if (fulfillmentItems.length > 0) {
+      await subscriptionsModel.updateOne(
+        { _id: claimedSub._id },
+        {
+          $set: {
+            fulfillmentItems: fulfillmentItems.map((fi) => ({
+              slotId: fi.slotId,
+              slotName: fi.slotName,
+              productId: new mongoose.Types.ObjectId(fi.productId),
+              productTitle: fi.productTitle,
+              variantName: fi.variantName,
+              attributeName: fi.attributeName,
+              quantity: fi.quantity,
+            })),
+          },
+        }
+      );
+    }
+  }
+
+  const fulfillmentAgg = new Map<string, StockRequirement>();
+  for (const fi of fulfillmentItems) {
+    if (!fi.productId || !fi.attributeName) continue;
+    const isPkgItem = String(fi.slotId || "").startsWith("pkg_");
+    const movType: InventoryMovementType = isPkgItem
+      ? "package_sale"
+      : "order_fulfillment";
+    const key = `${fi.productId}::${fi.variantName}::${fi.attributeName}::${movType}`;
+    const existing = fulfillmentAgg.get(key);
+    if (existing) {
+      existing.quantity += fi.quantity;
+    } else {
+      fulfillmentAgg.set(key, {
+        productId: fi.productId,
+        productTitle: fi.productTitle,
+        itemType: fi.itemType || "packaging",
+        variantName: fi.variantName,
+        attributeName: fi.attributeName,
+        quantity: fi.quantity,
+        type: movType,
+        packageId: packageIdStr,
+      });
+    }
+  }
+  const allRequirements = [...cartRequirements, ...Array.from(fulfillmentAgg.values())];
+
   const alerts: TriggeredAlert[] = [];
-  for (const req of requirements) {
+  for (const req of allRequirements) {
     const alert = await applyAtomicDeduction(req, {
       sourceType: "subscription",
       sourceId: claimedSub._id.toString(),
@@ -722,7 +1160,7 @@ export async function deductInventoryForSubscription(
 
   return {
     skipped: false,
-    deductedCount: requirements.length,
+    deductedCount: allRequirements.length,
     alertsCount: alerts.length,
   };
 }
@@ -752,18 +1190,49 @@ export async function restockInventoryForSource(
   }
 
   const sourceIdStr = claimed._id.toString();
-  const originalMovements = await inventoryMovementModel
+  // Aggregate net delta across all non-restock movements for this source
+  // so manual fulfillment item swaps/reductions are accurately reflected on return/cancellation.
+  const sourceMovements = await inventoryMovementModel
     .find({
       sourceType,
       sourceId: sourceIdStr,
-      delta: { $lt: 0 },
+      type: { $nin: ["cancellation_restock", "return_restock"] },
     })
     .lean();
 
+  const netBySku = new Map<
+    string,
+    {
+      productId: any;
+      productTitle?: string;
+      variantName: string;
+      attributeName: string;
+      netDelta: number;
+    }
+  >();
+
+  for (const mov of sourceMovements as any[]) {
+    const key = `${mov.productId.toString()}::${mov.variantName || ""}::${mov.attributeName}`;
+    const existing = netBySku.get(key);
+    const d = Number(mov.delta) || 0;
+    if (existing) {
+      existing.netDelta += d;
+    } else {
+      netBySku.set(key, {
+        productId: mov.productId,
+        productTitle: mov.productTitle,
+        variantName: mov.variantName || "",
+        attributeName: mov.attributeName,
+        netDelta: d,
+      });
+    }
+  }
+
   let restockedCount = 0;
 
-  for (const mov of originalMovements as any[]) {
-    const qtyToRestore = Math.abs(Number(mov.delta) || 0);
+  for (const mov of Array.from(netBySku.values())) {
+    if (mov.netDelta >= 0) continue;
+    const qtyToRestore = Math.abs(mov.netDelta);
     if (qtyToRestore <= 0) continue;
 
     const product: any = await productsModel.findById(mov.productId).lean();

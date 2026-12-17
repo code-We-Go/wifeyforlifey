@@ -111,6 +111,21 @@ const SubscriptionPaymentSchema = new Schema(
     editionName: { type: String, required: false },
     isOutlet: { type: Boolean, default: false },
     paymentMethod: { type: String, required: false,enum:["instapay","cash","card"] },
+    fulfillmentItems: {
+      type: [
+        {
+          slotId: { type: String, required: false },
+          slotName: { type: String, required: false },
+          productId: { type: mongoose.Schema.Types.ObjectId, ref: "products", required: true },
+          productTitle: { type: String, required: false },
+          variantName: { type: String, required: false, default: "" },
+          attributeName: { type: String, required: true },
+          quantity: { type: Number, required: true, min: 1, default: 1 },
+        },
+      ],
+      default: [],
+    },
+    fulfillmentItemsManuallySet: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
