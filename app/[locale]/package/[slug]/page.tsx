@@ -1151,20 +1151,18 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                           setSelectedEdition("ar");
                           setCurrentImageIndex(0);
                         }}
-                        className={`flex-1 py-2 px-3 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 flex-wrap ${
-                          selectedEdition === "ar"
-                            ? "bg-lovely text-creamey shadow-sm"
-                            : "text-lovely hover:bg-lovely/10"
-                        }`}
+                        className={`flex-1 py-2 px-3 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 flex-wrap ${selectedEdition === "ar"
+                          ? "bg-lovely text-creamey shadow-sm"
+                          : "text-lovely hover:bg-lovely/10"
+                          }`}
                         id="edition-btn-ar"
                       >
                         <span>النسخة العربية</span>
                         <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                            selectedEdition === "ar"
-                              ? "bg-creamey/20 text-creamey"
-                              : "bg-lovely/15 text-lovely"
-                          }`}
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${selectedEdition === "ar"
+                            ? "bg-creamey/20 text-creamey"
+                            : "bg-lovely/15 text-lovely"
+                            }`}
                         >
                           {locale === "ar" ? "حجز مسبق" : "Pre-order"}
                         </span>
@@ -1177,21 +1175,19 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                         setSelectedEdition("en");
                         setCurrentImageIndex(0);
                       }}
-                      className={`flex-1 py-2 px-3 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 flex-wrap ${
-                        !hasEditionSelection || selectedEdition === "en"
-                          ? "bg-lovely text-creamey shadow-sm"
-                          : "text-lovely hover:bg-lovely/10"
-                      }`}
+                      className={`flex-1 py-2 px-3 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 flex-wrap ${!hasEditionSelection || selectedEdition === "en"
+                        ? "bg-lovely text-creamey shadow-sm"
+                        : "text-lovely hover:bg-lovely/10"
+                        }`}
                       id="edition-btn-en"
                     >
                       <span>English Edition</span>
                       {!isOutletSelected && (
                         <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                            !hasEditionSelection || selectedEdition === "en"
-                              ? "bg-creamey/20 text-creamey"
-                              : "bg-lovely/15 text-lovely"
-                          }`}
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${!hasEditionSelection || selectedEdition === "en"
+                            ? "bg-creamey/20 text-creamey"
+                            : "bg-lovely/15 text-lovely"
+                            }`}
                         >
                           {locale === "ar" ? "حجز مسبق" : "Pre-order"}
                         </span>
@@ -1202,7 +1198,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
               )}
 
               {/* Compact Planner Condition Switch (New vs Outlet - English Edition Only) - Temporarily hidden */}
-              {false && hasOutletEnabled && isEnglishEditionActive && (
+              {hasOutletEnabled && isEnglishEditionActive && (
                 <div className="mb-5">
                   <div className="grid grid-cols-2 items-stretch bg-pinkey/40 border border-lovely/40 rounded-full p-1 shadow-inner">
                     <button
@@ -1280,7 +1276,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
               )}
 
               {/* Subtle cross-link when on Arabic edition if Outlet is enabled for English - Temporarily hidden */}
-              {false && hasOutletEnabled && !isEnglishEditionActive && (
+              {hasOutletEnabled && !isEnglishEditionActive && (
                 <div className="mb-6 p-3 bg-white/80 border border-dashed border-lovely/40 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-lovely">
                   <span>
                     {locale === "ar"
