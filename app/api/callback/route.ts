@@ -485,9 +485,9 @@ async function handleSubscription(
       // Preserve any admin fulfillment edits made while payment was pending
       ...(paymentOp.fulfillmentItemsManuallySet
         ? {
-            fulfillmentItems: paymentOp.fulfillmentItems || [],
-            fulfillmentItemsManuallySet: true,
-          }
+          fulfillmentItems: paymentOp.fulfillmentItems || [],
+          fulfillmentItemsManuallySet: true,
+        }
         : {}),
     };
 
@@ -829,10 +829,13 @@ async function handleSubscription(
             updatedSub.lastName || paymentOp.lastName || updatedSub.billingLastName || paymentOp.billingLastName || "";
           const targetPhone =
             updatedSub.phone || updatedSub.billingPhone || paymentOp.phone || "";
-          const targetLang = await getUserPreferredLanguage({
-            email: targetEmail,
-            fallbackLang: "ar",
-          });
+          const targetLang: "en" | "ar" =
+            updatedSub.edition === "en" || updatedSub.edition === "ar"
+              ? updatedSub.edition
+              : await getUserPreferredLanguage({
+                  email: targetEmail,
+                  fallbackLang: "en",
+                });
 
           if (subPkgId === "687396821b4da119eb1c13fe") {
             // Full Experience (Brevo List 5)
