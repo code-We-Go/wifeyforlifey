@@ -618,7 +618,7 @@ const UnifiedCheckoutPage = () => {
         const paymobUrl = `https://accept.paymob.com/unifiedcheckout/?publicKey=${process.env.NEXT_PUBLIC_PaymobPublicKey}&clientSecret=${res.data.token}`;
         window.location.href = paymobUrl;
       } else if (payment === "instapay") {
-        const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "201007728799";
+        const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "201043353941";
         router.push(
           `/subscription/instapay-success?total=${total}&whatsapp=${whatsappNumber}&subscriptionId=${res.data.subscriptionId}`
         );

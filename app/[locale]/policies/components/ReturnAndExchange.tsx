@@ -82,13 +82,13 @@ const ReturnAndExchange: React.FC<PolicyProps> = ({ selectedTab }) => {
             <span>📞</span>
             <span className="font-medium">{t("whatsappLabel")}:</span>
             <a
-              href="https://wa.me/201055691340"
+              href="https://wa.me/201043353941"
               target="_blank"
               rel="noopener noreferrer"
               className="underline font-semibold hover:text-lovely/80"
               dir="ltr"
             >
-              +20 10 55691340
+              +20 10 43353941
             </a>
           </li>
         </ul>

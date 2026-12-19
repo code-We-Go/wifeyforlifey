@@ -11,9 +11,8 @@ const PrivacyPolicy: React.FC<PolicyProps> = ({ selectedTab }) => {
 
   return (
     <div
-      className={`${
-        selectedTab === 'privacy-policy' ? 'flex flex-col gap-6' : 'hidden'
-      } h-auto w-full text-lovely`}
+      className={`${selectedTab === 'privacy-policy' ? 'flex flex-col gap-6' : 'hidden'
+        } h-auto w-full text-lovely`}
     >
       <p className="text-base md:text-lg leading-relaxed">{t('intro')}</p>
 
@@ -95,7 +94,7 @@ const PrivacyPolicy: React.FC<PolicyProps> = ({ selectedTab }) => {
             ),
             phoneLink: (chunks) => (
               <a
-                href="https://wa.me/201055691340"
+                href="https://wa.me/201043353941"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline font-semibold hover:text-lovely/80 inline-block"
@@ -122,4 +121,4 @@ const PrivacyPolicy: React.FC<PolicyProps> = ({ selectedTab }) => {
   );
 };
 
-export default PrivacyPolicy;
+export default PrivacyPolicy;

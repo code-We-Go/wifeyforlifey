@@ -855,7 +855,7 @@ const CheckoutClientPage = () => {
     } else if (payment === "instapay") {
       if (res.data.success) {
         clearCart();
-        const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "201007728799";
+        const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "201043353941";
         router.push(
           `/subscription/instapay-success?total=${total}&whatsapp=${whatsappNumber}&orderId=${res.data.orderId}`
         );

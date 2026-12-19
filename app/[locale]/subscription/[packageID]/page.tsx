@@ -1000,7 +1000,7 @@ We’re beyond excited to share this experience with you… your planner will be
           if (includeCartItems) clearCart();
 
           // Redirect to instapay success page with instructions
-          const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "201007728799";
+          const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "201043353941";
           router.push(
             `/subscription/instapay-success?total=${total}&whatsapp=${whatsappNumber}&subscriptionId=${res.data.subscriptionId}`
           );
