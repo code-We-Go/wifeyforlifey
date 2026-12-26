@@ -538,7 +538,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
     }
     if (packageData && packageData._id) {
       const modalContent = getModalContent(packageData._id, selectedEdition);
-      if (modalContent) {
+      if (modalContent && selectedEdition !== "ar") {
         setShowModal(true);
       } else {
         setShowModal(false);
@@ -1158,14 +1158,14 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                         id="edition-btn-ar"
                       >
                         <span>النسخة العربية</span>
-                        <span
+                        {/* <span
                           className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${selectedEdition === "ar"
                             ? "bg-creamey/20 text-creamey"
                             : "bg-lovely/15 text-lovely"
                             }`}
                         >
-                          {locale === "ar" ? "حجز مسبق" : "Pre-order"}
-                        </span>
+                          {locale === "ar" ? "" : "Pre-order"}
+                        </span> */}
                       </button>
                     )}
 
@@ -1189,7 +1189,7 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
                             : "bg-lovely/15 text-lovely"
                             }`}
                         >
-                          {locale === "ar" ? "حجز مسبق" : "Pre-order"}
+                          {locale === "ar" ? "" : "Pre-order"}
                         </span>
                       )}
                     </button>
