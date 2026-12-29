@@ -231,21 +231,15 @@ export default function PackageeDetailPage() {
   const [isOutletModalOpen, setIsOutletModalOpen] = useState(false);
   const [outletModalImageIndex, setOutletModalImageIndex] = useState(0);
 
-  // Sync default edition when locale or package changes (WeddingBestiePlanner is English-only)
+  // Sync default edition only when locale or route slug changes (WeddingBestiePlanner is English-only)
+  // Do NOT reset the user's chosen edition when switching between Mini / Full packages
   useEffect(() => {
-    const isWedding =
-      isWeddingSlug ||
-      Boolean(packageData?.slug?.toLowerCase().includes("wedding")) ||
-      Boolean(packageData?.name?.toLowerCase().includes("wedding")) ||
-      Boolean(packageData?.partOf?.toLowerCase().includes("wedding")) ||
-      packageData?.duration === 6;
-
-    if (isWedding) {
+    if (isWeddingSlug) {
       setSelectedEdition("en");
     } else {
       setSelectedEdition(locale === "ar" ? "ar" : "en");
     }
-  }, [locale, isWeddingSlug, packageData]);
+  }, [locale, isWeddingSlug]);
 
   // Outlet is strictly for English edition; reset condition when switching to Arabic
   useEffect(() => {

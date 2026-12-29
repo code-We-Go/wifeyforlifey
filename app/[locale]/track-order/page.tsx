@@ -438,7 +438,7 @@ function TrackOrderPage() {
                     rel="noopener noreferrer"
                     className="text-xs underline hover:opacity-80 inline-flex items-center gap-1 mt-1 text-creamey font-medium"
                   >
-                    {isAr ? "متابعة الحالة على بوسطة" : "Check status on Bosta"}
+                    {isAr ? "عرض سجل الشحنة الكامل على بوسطة" : "View full tracking history on Bosta"}
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
@@ -641,7 +641,7 @@ function TrackOrderPage() {
                     rel="noopener noreferrer"
                     className="text-xs underline hover:opacity-80 inline-flex items-center gap-1 mt-1 text-creamey font-medium"
                   >
-                    {isAr ? "متابعة الحالة على بوسطة" : "Check status on Bosta"}
+                    {isAr ? "عرض سجل الشحنة الكامل على بوسطة" : "View full tracking history on Bosta"}
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
