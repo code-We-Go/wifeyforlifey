@@ -728,10 +728,8 @@ async function handleSubscription(
           // Send upgrade confirmation email to the subscriber based on target package
           const firstName = updatedSub.firstName || "Wifey";
           const toPkgId = (paymentOp.to as any)?._id?.toString();
-          const subUserLang = await getUserPreferredLanguage({
-            email: updatedSub.email,
-            fallbackLang: "ar",
-          });
+          const subUserLang: "en" | "ar" =
+            updatedSub.edition === "ar" ? "ar" : "en";
 
           if (toPkgId === "6965e63c6df4503dda02c12b") {
             // Wedding Planning Experience upgrade
@@ -809,10 +807,8 @@ async function handleSubscription(
           const { giftMail } = await import("@/utils/giftMail");
           const recipientEmail = updatedSub.giftSenderEmail || paymentOp.giftSenderEmail || paymentOp.email;
           const senderName = updatedSub.billingFirstName || paymentOp.billingFirstName || "Bestie";
-          const purchaserLang = await getUserPreferredLanguage({
-            email: recipientEmail,
-            fallbackLang: "ar",
-          });
+          const purchaserLang: "en" | "ar" =
+            updatedSub.edition === "ar" ? "ar" : "en";
           await sendMail({
             to: recipientEmail,
             name: senderName,
@@ -840,12 +836,7 @@ async function handleSubscription(
           const targetPhone =
             updatedSub.phone || updatedSub.billingPhone || paymentOp.phone || "";
           const targetLang: "en" | "ar" =
-            updatedSub.edition === "en" || updatedSub.edition === "ar"
-              ? updatedSub.edition
-              : await getUserPreferredLanguage({
-                  email: targetEmail,
-                  fallbackLang: "en",
-                });
+            updatedSub.edition === "ar" ? "ar" : "en";
 
           if (subPkgId === "687396821b4da119eb1c13fe") {
             // Full Experience (Brevo List 5)
