@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Loader2, ExternalLink, Sparkles, Package as PackageIcon } from "lucide-react";
 import Link from "next/link";
 import { IOrder, ISubscription } from "@/app/interfaces/interfaces";
-import { PACKAGE_IDS } from "@/app/modals/userModel";
 
 type TrackingItem = IOrder | ISubscription;
 
@@ -23,57 +22,21 @@ const isSubscription = (item: TrackingItem): item is ISubscription => {
 };
 
 // Helper to determine if an order or planner is a pre-order
+// Trusts the DB record's isPreOrder field as the single source of truth
 const checkIfPreOrder = (item: TrackingItem | null): boolean => {
   if (!item) return false;
   // Outlet copies are in-stock & ready to ship (not pre-orders)
   if ((item as any).isOutlet === true) return false;
-  // If explicitly flagged
-  if ((item as any).isPreOrder === true) return true;
-
   // Process upgrade or renew is digital-only, not pre-order delivery
   if ((item as any).process === "upgrade" || (item as any).process === "renew") {
     return false;
   }
+  // Trust the DB record's isPreOrder flag
+  if ((item as any).isPreOrder === true) return true;
 
-  // Edition check: Arabic edition is pre-order
-  if ((item as any).edition === "ar") return true;
-  const editionName = ((item as any).editionName || "").toLowerCase();
-  if (
-    editionName.includes("ar") ||
-    editionName.includes("عرب") ||
-    editionName.includes("pre-order") ||
-    editionName.includes("مسبق")
-  ) {
-    return true;
-  }
-
-  // Subscription package check:
-  if (isSubscription(item)) {
-    const rawPkg = item.packageID;
-    const pkgId =
-      typeof rawPkg === "object" && rawPkg !== null
-        ? (rawPkg as any)._id?.toString()
-        : rawPkg?.toString();
-
-    // Gehaz Bestie Planners (Full Experience and Mini)
-    if (pkgId === PACKAGE_IDS.FULL_EXPERIENCE || pkgId === PACKAGE_IDS.MINI) {
-      return true;
-    }
-  }
-
-  // Order cart check:
-  if (isOrder(item) && item.cart && item.cart.length > 0) {
-    return item.cart.some((cartItem: any) => {
-      if (cartItem.isPreOrder === true) return true;
-      if (cartItem.edition === "ar") return true;
-      const name = (cartItem.productName || "").toLowerCase();
-      return (
-        name.includes("pre-order") ||
-        name.includes("preorder") ||
-        name.includes("حجز مسبق") ||
-        name.includes("طلب مسبق")
-      );
-    });
+  // For regular orders, check if any cart item is explicitly flagged as pre-order
+  if (!isSubscription(item) && isOrder(item) && Array.isArray(item.cart)) {
+    return item.cart.some((cartItem: any) => Boolean(cartItem?.isPreOrder));
   }
 
   return false;
@@ -248,7 +211,7 @@ function TrackOrderPage() {
   };
 
   const formatBostaDate = (dateStr?: string): string | null => {
-    if (!dateStr) return null;
+    if (!dateStr || typeof dateStr !== "string") return null;
     try {
       // Check for DD-MM-YYYY format from Bosta
       const parts = dateStr.trim().split("-");
@@ -508,10 +471,8 @@ function TrackOrderPage() {
               <ul className="divide-y divide-creamey/20">
                 {trackingStatus.cart && trackingStatus.cart.length > 0 ? (
                   trackingStatus.cart.map((item, index) => {
-                    const isItemPreOrder =
-                      (item as any).isPreOrder ||
-                      (item as any).edition === "ar" ||
-                      /pre-?order|حجز مسبق|طلب مسبق/i.test(item.productName || "");
+                    if (!item) return null;
+                    const isItemPreOrder = Boolean((item as any).isPreOrder);
                     return (
                       <li key={index} className="py-2.5 flex justify-between items-center">
                         <div className="flex flex-col">

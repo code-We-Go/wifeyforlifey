@@ -5,6 +5,7 @@ import { ConnectDB } from "@/app/config/db";
 import ordersModel from "@/app/modals/ordersModel";
 import subscriptionsModel from "@/app/modals/subscriptionsModel";
 import UserModel from "@/app/modals/userModel";
+import { isPackagePreOrder } from "@/lib/constants";
 import { LoyaltyPointsModel } from "@/app/modals/rewardModel";
 import { LoyaltyTransactionModel } from "@/app/modals/loyaltyTransactionModel";
 import packageModel from "@/app/modals/packageModel";
@@ -420,6 +421,15 @@ async function handleSubscription(
     const resolvedPackageId =
       (paymentOp.to as any)?._id || paymentOp.to || paymentOp.packageID;
 
+    // Determine isPreOrder using the shared single source of truth helper
+    const resolvedPackageIdStr = resolvedPackageId?.toString();
+    const isPreOrder = isPackagePreOrder({
+      packageId: resolvedPackageIdStr,
+      edition: paymentOp.edition,
+      isOutlet: Boolean(paymentOp.isOutlet),
+      process: paymentOp.process,
+    });
+
     const subscriptionData: any = {
       paymentID: paymentOp.paymentID || paymobOrderId,
       email: subscriptionEmail,
@@ -474,7 +484,7 @@ async function handleSubscription(
       edition: paymentOp.edition,
       editionName: paymentOp.editionName,
       isOutlet: Boolean(paymentOp.isOutlet),
-      isPreOrder: paymentOp.isOutlet ? false : undefined,
+      isPreOrder,
       // Bosta fields
       bostaCity: paymentOp.bostaCity,
       bostaCityName: paymentOp.bostaCityName,

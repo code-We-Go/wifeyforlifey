@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { isPackagePreOrder } from "@/lib/constants";
 import {
   ChevronLeft,
   ChevronRight,
@@ -530,19 +531,17 @@ Thank you for your patience and love. We're so excited for the moment you unwrap
   }, [params?.slug]);
 
   // Show modal when package data or selected edition is loaded/changed for pre-order packages
-  // Skip pre-order modal when Outlet is selected (Outlet copies are ready to ship!)
+  // Uses the shared isPackagePreOrder helper (single source of truth in lib/constants.ts)
   useEffect(() => {
-    if (selectedCondition === "outlet") {
-      setShowModal(false);
-      return;
-    }
     if (packageData && packageData._id) {
-      const modalContent = getModalContent(packageData._id, selectedEdition);
-      if (modalContent && selectedEdition !== "ar") {
-        setShowModal(true);
-      } else {
-        setShowModal(false);
-      }
+      const shouldShowPreOrder = isPackagePreOrder({
+        packageId: packageData._id,
+        edition: selectedEdition,
+        isOutlet: selectedCondition === "outlet",
+      });
+      setShowModal(shouldShowPreOrder && Boolean(getModalContent(packageData._id, selectedEdition)));
+    } else {
+      setShowModal(false);
     }
   }, [packageData, selectedEdition, selectedCondition]);
 
